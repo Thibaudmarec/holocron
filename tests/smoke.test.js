@@ -77,6 +77,16 @@ if(P.packs){
 if(P.profil){ const pr=P.profil;
   if(!Array.isArray(pr.cibles)||pr.cibles.some(c=>!(c>=1&&c<=9))) err("profil.cibles : numéros de catégories 1 à 9");
   (pr.mots||[]).forEach((m,i)=>{ if(!m.mot||!m.phrase) err("profil.mots "+i+" : mot et phrase"); }); }
+if(P.atelier){ const A=P.atelier, vusA=new Set();
+  (A.defis||[]).forEach((d,i)=>{ if(!d.id||!d.titre||!d.consigne) err("atelier.defis "+i+" : id, titre et consigne"); else if(vusA.has(d.id)) err("atelier : id en double "+d.id); else vusA.add(d.id); });
+  (A.lettres||[]).forEach((l,i)=>{ const n="atelier.lettres "+(l.id||i);
+    if(!l.id||vusA.has(l.id)) err(n+" : id manquant ou en double"); else vusA.add(l.id);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(l.date||"")) err(n+" : date AAAA-MM-JJ");
+    if((l.forces||[]).length!==3) err(n+" : il faut exactement 3 forces");
+    if(!l.point||!l.point.titre||!l.point.regle||(l.point.exemples||[]).length!==2) err(n+" : 1 point à travailler (titre, règle, 2 exemples)");
+    ((l.point&&l.point.exemples)||[]).forEach(e=>{ if(!e.phrase||!e.mot||e.phrase.indexOf(e.mot)<0) err(n+" : exemple « "+(e.phrase||"")+" » : la forme juste (mot) doit être dans la phrase"); });
+    if(!l.defi) err(n+" : défi manquant");
+    if(/tu es (doué|intelligent|un génie)/i.test(JSON.stringify(l))) err(n+" : féliciter l'effort et les choix, jamais « tu es doué »"); }); }
 if(erreurs.length){ console.error("CONTENU INVALIDE :\n - "+erreurs.join("\n - ")); process.exit(1); }
 console.log("✓ Contenu cohérent ("+((P.semaine&&P.semaine.mots)||[]).length+" mots, "+(P.lecons||[]).length+" leçon(s), "+(P.archives||[]).length+" semaines archivées)");
 
@@ -228,8 +238,30 @@ async function verifierSocle(){
   dom.window.close();
   console.log("✓ Socle : "+attendus.length+" formes conjuguées vérifiées, "+nf+" faits de calcul justes, calcul en ligne et exercices papier générés");
 }
+async function verifierCourrier(){
+  /* une lettre fictive injectée dans une copie de la page : arrivée, lecture, mémorisation */
+  const lettre={id:"test-lettre",date:"2026-11-27",titre:"Mon texte",version:1,forces:["a","b","c"],point:{titre:"Les terminaisons avec je",regle:"Avec je, le verbe finit souvent par -s ou -x.",exemples:[{phrase:"Je veux rentrer.",mot:"veux"},{phrase:"Je sais.",mot:"sais"}]},defi:"Écris la suite."};
+  const h2=html.replace('"lettres": []','"lettres": '+JSON.stringify([lettre]));
+  assert(h2!==html,"PUBLIE.atelier.lettres introuvable");
+  let st=null;
+  for(let k=0;k<2;k++){
+    const dom=new JSDOM(h2,{runScripts:"dangerously",url:"https://holocron.test/",beforeParse(w){ w.SpeechSynthesisUtterance=function(){}; w.speechSynthesis={getVoices:()=>[],speak(){},cancel(){}}; w.indexedDB=new IDBFactory(); if(st) w.localStorage.setItem('holocron-v2',st); }});
+    const d=dom.window.document; await new Promise(r=>setTimeout(r,80));
+    if(k===0){
+      assert(/Tu as reçu une lettre/.test(d.body.textContent),"l'arrivée d'une lettre doit s'afficher sur l'accueil");
+      d.querySelector('#courrier').click(); await new Promise(r=>setTimeout(r,10));
+      d.querySelector('[data-l]').click(); await new Promise(r=>setTimeout(r,10));
+      assert(/Cher Erwan/.test(d.body.textContent) && d.querySelectorAll('.lettre li').length>=5,"lettre mal affichée");
+      assert(d.querySelector('.lettre strong.term').textContent==="veux","la forme juste doit être mise en valeur");
+      d.querySelector('#relever').click(); await new Promise(r=>setTimeout(r,10)); assert(d.querySelector('#deposer'),"défi : bouton de dépôt absent");
+    } else assert(!/Tu as reçu une lettre/.test(d.body.textContent),"une lettre lue ne doit plus s'afficher comme nouvelle");
+    st=dom.window.localStorage.getItem('holocron-v2'); dom.window.close();
+  }
+  console.log("✓ Courrier : lettre reçue, lue, mémorisée ; défi d'écriture et dépôt du texte");
+}
 (async()=>{
   await verifierSocle();
+  await verifierCourrier();
   /* Jour 0 (mercredi de la feuille en cours) : migration de l'état v2 */
   const r0=await seance(isoJ(0)+"T18:40:00",{mots:true});
   let st=lire(), cartes=st["etat/cartes"];

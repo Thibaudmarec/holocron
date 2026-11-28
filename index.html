@@ -203,6 +203,9 @@ ol.papier.corrige .tok{font-size:1.1rem}
 .arbre .branche{display:flex;justify-content:space-between;gap:.6rem;margin:.1rem 0;font-size:.92rem}
 .arbre .feuilles{color:var(--gold);letter-spacing:.12em;white-space:nowrap}
 .boss-pret{font-weight:700;color:var(--gold-ink)}
+.lettre-arrivee{text-align:center;font-weight:700;color:var(--gold-ink);font-size:1.15rem;margin:.6rem 0}
+.lettre h3{margin-top:1.1rem}
+.lettre .signature{text-align:right;font-style:italic;margin-top:1.2rem}
 .btn.opt.defaut{outline:2px solid var(--gold)}
 .minuteur div{height:100%;width:0;background:var(--gold);transition:width 1s linear}
 #etatDepot{min-height:1em}
@@ -6685,6 +6688,15 @@ var PUBLIE = {
    {"mot": "laissez-moi", "phrase": "Laissez-moi passer, s'il vous plaît."}
   ]
  },
+ "atelier": {
+  "signature": "Papa & Claude",
+  "defis": [
+   {"id": "defi-2026-11-marechal", "titre": "La réponse du maréchal", "consigne": "Reprends ton texte « Je ne reviendrai pas ». Cette fois, c'est le maréchal qui répond : écris sa lettre. Que pense-t-il de ce qu'il a lu ? Que décide-t-il ?", "idees": ["Commence comme une vraie lettre : un lieu, une date, « Cher… ».", "Le maréchal peut être touché, en colère, ou les deux : montre-le par ses mots.", "Termine par une décision ou une promesse."]},
+   {"id": "defi-2026-11-front-orient", "titre": "Une lettre du front d'Orient", "consigne": "Imagine la lettre qu'un soldat zouave aurait pu écrire à sa famille depuis le front d'Orient, pendant la Première Guerre mondiale. Où est-il ? Que voit-il ? À qui pense-t-il ?", "idees": ["Le front d'Orient, c'est en Grèce et dans les Balkans, autour de la ville de Salonique, de 1915 à 1918.", "Les zouaves portaient un uniforme reconnaissable : décris ce que ton soldat porte et ce qu'il entend.", "Écris à la première personne : « je ». Attention aux terminaisons : je veux, je sais, je pense."]},
+   {"id": "defi-2026-11-chantier", "titre": "Une journée sur le chantier de l'église", "consigne": "Tu es un jeune apprenti sur le chantier d'une église au Moyen Âge. Raconte ta journée, du lever du soleil jusqu'au soir.", "idees": ["Utilise des mots de la feuille de la semaine.", "Fais entendre les bruits du chantier.", "Raconte un moment où quelque chose ne se passe pas comme prévu."]}
+  ],
+  "lettres": []
+ },
  "deck": null
 };
 
@@ -6801,6 +6813,7 @@ function charger(){
     return m ? Store.set("etat/cartes",D.cartes) : null;
   }).then(function(){ return Store.get("etat/reprise"); }).then(function(r){ D.reprise=r;
     return Store.get("etat/chasse"); }).then(function(ch){ D.chasse=ch&&ch.cycle?ch:null;
+    return Store.get("etat/courrier"); }).then(function(co){ D.courrier={lues:(co&&co.lues)||[]};
     return Store.get("etat/socle"); }).then(function(es){
     var m2=migrerSocle(es); debloquerSocle();
     return m2 ? sauverSocle() : null;
@@ -7378,14 +7391,15 @@ function vueAccueil(){
     '<div class="jauge" role="img" aria-label="Énergie '+e+' sur '+obj+'"><div style="width:'+(charge*100)+'%"></div></div>'+
     '<p class="energie"><strong>'+e+'</strong> points d\'énergie cette semaine, objectif '+obj+'</p>'+
     '<p class="jour">'+cfg.nom+'<span>'+esc(cfg.etape)+'</span></p>'+
-    '</header><section class="action">'+action+'</section>'+
+    '</header>'+courrierHTML()+'<section class="action">'+action+'</section>'+
     tableauHTML()+arbreHTML()+
-    ((active||rp)?'':'<p class="action"><button class="btn second" id="niveau">⚔️ Niveau</button> <button class="btn second" id="rev">🧠 Révisions</button> <button class="btn second" id="dep">📸 Déposer</button></p><p class="note" id="etatDepot"></p>')+
+    ((active||rp)?'':'<p class="action"><button class="btn second" id="courrier">📬 Courrier'+(lettresNonLues().length?' ('+lettresNonLues().length+')':'')+'</button> <button class="btn second" id="niveau">⚔️ Niveau</button> <button class="btn second" id="rev">🧠 Révisions</button> <button class="btn second" id="dep">📸 Déposer</button></p><p class="note" id="etatDepot"></p>')+
     '<footer>'+boutonGuide()+' <button class="lien" id="parents">Espace parents</button></footer>';
   var rv=$("#rev"); if(rv) rv.onclick=vueRevisions;
   var dp=$("#dep"); if(dp) dp.onclick=function(){ vueDepot(); };
   majEtatDepot();
   var nv=$("#niveau"); if(nv) nv.onclick=vueNiveau;
+  var co=$("#courrier"); if(co) co.onclick=vueCourrier;
   var go=$("#go"); if(go) go.onclick=function(){ if(rp) reprendre(rp); else if(active) demarrer(active); else vueDuree(); };
   $("#parents").onclick=vueCode; brancherGuide();
 }
@@ -8242,6 +8256,76 @@ function demarrerDefi(items,nom){
     S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, revision:true, defi:true, blocsNoms:[{cle:"defi",nom:nom,n:items.length}]};
     afficher();
   });
+}
+
+/* ================= ATELIER D'ÉCRITURE « 📬 COURRIER » (v3, lot L5) =================
+   Erwan écrit sur papier (librement ou sur un défi), dépose son texte (📸, type « texte ») ; Claude Code le transcrit
+   et rédige une lettre de retour que papa valide avant publication (PUBLIE.atelier.lettres).
+   Une lettre = 3 forces précises, 1 seul point à travailler (règle + 2 exemples tirés de son texte, écrits JUSTES),
+   1 défi pour aller plus loin. Jamais « tu es doué » : on félicite des choix précis et l'effort.
+   État dans la tablette : etat/courrier = {lues:[id des lettres lues]} */
+function atelier(){ return PUBLIE.atelier||{defis:[], lettres:[]}; }
+function lettresNonLues(){ var lues=(D.courrier&&D.courrier.lues)||[]; return (atelier().lettres||[]).filter(function(l){ return lues.indexOf(l.id)<0; }); }
+function courrierHTML(){
+  var n=lettresNonLues().length;
+  return n ? '<p class="lettre-arrivee">📬 Tu as reçu '+(n>1?n+' lettres':'une lettre')+' !</p>' : '';
+}
+function vueCourrier(){
+  var A=atelier(), lettres=(A.lettres||[]).slice().sort(function(a,b){ return a.date<b.date?1:-1; }), lues=(D.courrier&&D.courrier.lues)||[];
+  app.innerHTML='<div class="parents"><h2>📬 Mon courrier</h2>'+
+    (lettres.length?'<div class="choix colonne">'+lettres.map(function(l){ return '<button class="btn opt" data-l="'+esc(l.id)+'">'+(lues.indexOf(l.id)<0?'✉️ Nouvelle ! ':'📖 ')+esc(l.titre||"Ma lettre")+' <span class="petit">('+dateFr(l.date)+')</span></button>'; }).join("")+'</div>'
+      :'<p>Pas encore de lettre. Écris un texte, dépose-le, et tu recevras une lettre.</p>')+
+    '<h3>✍️ Mes défis d\'écriture</h3>'+
+    ((A.defis||[]).length?'<div class="choix colonne">'+A.defis.map(function(d,i){ return '<button class="btn second" data-d="'+i+'">'+esc(d.titre)+'</button>'; }).join("")+'</div>':'<p class="note">Pas de défi pour l\'instant : tu peux écrire ce que tu veux.</p>')+
+    '<p><button class="btn second" id="libre">✍️ J\'ai écrit un texte : je le dépose</button></p>'+
+    '<button class="lien" id="ret">Retour au Holocron</button></div>';
+  document.querySelectorAll("[data-l]").forEach(function(b){ b.onclick=function(){ vueLettre(lettres.find(function(l){ return l.id===b.dataset.l; })); }; });
+  document.querySelectorAll("[data-d]").forEach(function(b){ b.onclick=function(){ vueDefiEcriture(A.defis[+b.dataset.d]); }; });
+  $("#libre").onclick=function(){ vueDepot("texte",vueCourrier); };
+  $("#ret").onclick=vueAccueil;
+  parler(lettres.length?"Ton courrier.":"Ton courrier. Écris un texte, dépose-le, et tu recevras une lettre.");
+}
+function texteLettre(l){
+  var A=atelier(), p=l.point||{};
+  return ["Cher Erwan,"].concat(l.intro?[l.intro]:[])
+    .concat(["Ce qui est réussi dans ton texte."]).concat(l.forces||[])
+    .concat((l.progres||[]).length?["Tes progrès depuis ta première version."].concat(l.progres):[])
+    .concat(p.titre?["Un point à travailler : "+p.titre+". "+(p.regle||"")]:[])
+    .concat(l.defi?["Ton défi : "+l.defi]:[]).concat([(l.signature||A.signature||"Papa et Claude").replace("&","et")]);
+}
+function vueLettre(l){
+  var A=atelier(), p=l.point||{};
+  D.courrier=D.courrier||{lues:[]};
+  if(D.courrier.lues.indexOf(l.id)<0){ D.courrier.lues.push(l.id); Store.set("etat/courrier",{lues:D.courrier.lues}); }
+  app.innerHTML='<div class="parents lettre"><p class="petit">'+dateFr(l.date)+' · '+esc(l.titre||"")+(l.version>1?' · version '+l.version:'')+'</p>'+
+    '<h2>Cher Erwan,</h2>'+(l.intro?'<p>'+esc(l.intro)+'</p>':'')+
+    '<h3>✨ Ce qui est réussi</h3><ul>'+(l.forces||[]).map(function(f){ return '<li>'+esc(f)+'</li>'; }).join("")+'</ul>'+
+    ((l.progres||[]).length?'<h3>📈 Tes progrès depuis ta première version</h3><ul>'+l.progres.map(function(f){ return '<li>'+esc(f)+'</li>'; }).join("")+'</ul>':'')+
+    (p.titre?'<h3>🎯 Un point à travailler : '+esc(p.titre)+'</h3><p>'+esc(p.regle||"")+'</p>'+
+      ((p.exemples||[]).length?'<ul>'+p.exemples.map(function(e){ return '<li>'+surligne(e.phrase,e.mot)+'</li>'; }).join("")+'</ul>':''):'')+
+    (l.defi?'<h3>🚀 Ton défi</h3><p>'+esc(l.defi)+'</p>':'')+
+    '<p class="signature">'+esc(l.signature||A.signature||"Papa & Claude")+'</p>'+
+    (parole?'<button class="btn second" id="ecouter">🔊 Écouter ma lettre</button> ':'')+
+    (l.defi?'<button class="btn principal" id="relever">✍️ Je relève le défi</button>':'')+
+    '<button class="lien" id="ret">Retour au courrier</button></div>';
+  var ec=$("#ecouter"); if(ec) ec.onclick=function(){ dire(texteLettre(l),"fr"); };
+  var rl=$("#relever"); if(rl) rl.onclick=function(){ vueDefiEcriture({titre:"Mon défi", consigne:l.defi, idees:[]}); };
+  $("#ret").onclick=vueCourrier;
+}
+/* la forme juste mise en valeur dans la phrase (jamais la forme fausse : on ne montre pas de faute) */
+function surligne(phrase,mot){
+  phrase=String(phrase||""); var i=mot?phrase.indexOf(mot):-1;
+  return i<0 ? esc(phrase) : esc(phrase.slice(0,i))+'<strong class="term">'+esc(mot)+'</strong>'+esc(phrase.slice(i+mot.length));
+}
+function vueDefiEcriture(d){
+  app.innerHTML='<div class="parents"><h2>✍️ '+esc(d.titre)+'</h2><p>'+esc(d.consigne)+'</p>'+
+    ((d.idees||[]).length?'<h3>Des idées pour commencer</h3><ul>'+d.idees.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul>':'')+
+    '<h3>Avant de déposer</h3><ul class="petit"><li>Relis-toi une fois pour le sens, une fois pour l\'orthographe.</li><li>Vérifie les terminaisons des verbes : avec « je », souvent -s ou -x (je veux, je sais).</li><li>Si tu as écrit plusieurs pages, prends-les toutes en photo.</li></ul>'+
+    '<p class="note">Écris sur papier, prends ton temps. Il n\'y a pas de chronomètre.</p>'+
+    '<button class="btn principal" id="deposer">📸 J\'ai fini : je dépose mon texte</button><button class="lien" id="ret">Retour au courrier</button></div>';
+  parler(d.titre+". "+d.consigne);
+  $("#deposer").onclick=function(){ vueDepot("texte",vueCourrier); };
+  $("#ret").onclick=vueCourrier;
 }
 
 /* ================= RÉVISIONS (à la demande) =================
