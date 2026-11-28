@@ -107,7 +107,7 @@ const REPONSES=new Map(); const ajouteRep=(q,r)=>{ const k=norm(q); if(!REPONSES
 let stock=JSON.stringify(etatV2);
 /* dépôt simulé : pas de clé les 3 premiers jours (tout attend), puis clé saisie ; réseau coupé les jours 6 et 7 */
 const CLE="github_pat_TEST0000000000000000000000";
-let cleSaisie=false, horsLigne=false; const recus=[];
+let cleSaisie=false, horsLigne=false; const recus=[]; const durees=[]; let defiNom="";
 let graine=42; const hasard=()=>{ graine=(graine*1103515245+12345)%2147483648; return graine/2147483648; };
 const lire=()=>JSON.parse(stock);
 const papiers=[], depassements=[];
@@ -143,17 +143,23 @@ async function seance(date,opts){
     assert.strictEqual(d.querySelectorAll('[data-t]').length,7,"le dépôt doit proposer 7 types"); d.querySelector('[data-t="dictee-classe"]').click(); await pause(10);
     const inp=d.querySelector('input[type=file]'); assert(inp && inp.getAttribute('capture')==="environment" && /image/.test(inp.accept),"prise de photo absente");
     d.querySelector('#ret').click(); await pause(10); }
-  const go=opts.revision ? {click(){}} : d.querySelector('#go');
+  if(opts.defi){ const nv=d.querySelector('#niveau'); assert(nv,date+" : bouton ⚔️ Niveau absent"); nv.click(); await pause(10);
+    const o=d.querySelector('.choix .opt'); if(!o){ w.close(); return "rien"; } defiNom=o.textContent; o.click(); await pause(20); }
+  const go=(opts.revision||opts.defi) ? {click(){}} : d.querySelector('#go');
   if(!go && /Pas de séance à l'écran/.test(d.body.textContent)){ stock=w.localStorage.getItem('holocron-v2'); w.close(); return "rien"; }
   assert(go,date+" : bouton de séance absent");
+  if(opts.reprise) assert(/Reprendre/.test(go.textContent),date+" : la séance interrompue doit se reprendre");
   go.click(); await pause(20);
+  if(opts.reprise){ const m=d.querySelector('.mission'); assert(m && m.textContent==="Mission "+opts.reprise.items[opts.reprise.i].num+" sur "+opts.reprise.items[opts.reprise.i].total,date+" : la reprise ne repart pas où il s'était arrêté ("+(m&&m.textContent)+")"); }
   let k=0, dicte=0, retours=0, tapees=0;
   for(let n=0;n<4000;n++){
+    if(opts.interrompre && n>=opts.interrompre){ stock=w.localStorage.getItem('holocron-v2'); const rp=JSON.parse(stock)["etat/reprise"]; w.close(); return {interrompu:true, rp}; }
     const c=d.querySelector('#carte'); if(!c) break;
+    const du=d.querySelector('[data-duree]:not([disabled])'); if(du){ const ds=[...d.querySelectorAll('[data-duree]:not([disabled])')]; const b=ds[Math.floor(hasard()*ds.length)]; durees.push(+b.dataset.duree); b.click(); await pause(1); continue; }
     if(/Il revient|reviendra tout à l'heure|On le revoit/.test(c.textContent)) retours++;
     if((/Mot n°|Phrase \d+ sur/.test(c.textContent) && d.querySelector('#suite')) || d.querySelector('.orth:not([disabled])')) dicte++;
     const rp=d.querySelector('#rep'), vl=d.querySelector('#valider');
-    if(rp && vl){ const att=(w.__holocronTest.attendu()||["0"]); const juste=rp.dataset.etape==="recopie"||hasard()<0.85; rp.value=juste?att[0]:"999"; vl.click(); tapees++; await pause(1); continue; }
+    if(rp && vl){ const att=(w.__holocronTest.attendu()||["0"]); const enBoss=/⚔️/.test(d.querySelector('#carte').textContent); const juste=rp.dataset.etape==="recopie"||hasard()<(enBoss?0.97:0.85); /* au boss : niveau maîtrisé */ rp.value=juste?att[0]:"999"; vl.click(); tapees++; await pause(1); continue; }
     const cp=d.querySelector('#codeP'); if(cp){ cp.value="2808"; d.querySelector('#okP').click(); await pause(1); continue; } /* dictée avec un parent */
     const v=d.querySelector('#verif');
     if(v&&v.disabled){ await pause(500); continue; }
@@ -174,7 +180,7 @@ async function seance(date,opts){
   assert.deepStrictEqual(errs,[],date+" : erreurs JavaScript "+errs.join(" | "));
   if(opts.mots) assert(dicte>0,date+" : aucun mot travaillé dans la séance");
   const pts=d.querySelector('.gros').textContent;
-  if(opts.revision){ d.querySelector('#acc').click(); await pause(30); assert(d.querySelector('#go')||/Pas de séance/.test(d.body.textContent),date+" : après une révision, la séance du jour doit rester possible"); }
+  if(opts.revision||opts.defi){ d.querySelector('#acc').click(); await pause(30); assert(d.querySelector('#go')||/Pas de séance/.test(d.body.textContent),date+" : après une révision, la séance du jour doit rester possible"); }
   stock=w.localStorage.getItem('holocron-v2');
   w.close();
   return {pts, retours, tapees};
@@ -238,6 +244,10 @@ async function verifierSocle(){
     const jour=isoJ(n), dow=new Date(jour+"T12:00:00").getDay(), h=(dow===6||dow===0)?"10:00:00":"18:00:00";
     const avecMots = n<=5; /* première semaine : le cycle de la feuille en cours */
     if(n===3) cleSaisie=true; horsLigne=(n===6||n===7);
+    if(n===20){ const dfi=await seance(jour+"T"+(dow===6||dow===0?"09":"17")+":00:00",{defi:true}); if(dfi!=="rien") console.log("✓ Défi libre « "+defiNom.trim()+" » joué hors séance ; la séance du jour reste possible"); }
+    if(n===12){ const it=await seance(jour+"T"+h,{interrompre:60}); assert(it.interrompu && it.rp && it.rp.i>0,"la séance interrompue doit être sauvegardée");
+      const r2=await seance(jour+"T"+h.replace(/^\d\d/,m=>String(+m+1).padStart(2,"0")),{reprise:it.rp}); seances++; retoursTot+=r2.retours; tapeesTot+=r2.tapees; verifierEtat(jour,"jour "+n);
+      console.log("✓ Reprise : séance interrompue à la carte "+it.rp.i+", reprise au même endroit"); continue; }
     const r=await seance(jour+"T"+h,{mots:avecMots, ecranDepot:n===2});
     if(r==="rien"){ rien++; continue; }
     seances++; retoursTot+=r.retours; tapeesTot+=r.tapees;
@@ -257,6 +267,11 @@ async function verifierSocle(){
   const so=lire()["etat/socle"]; assert(so && so.diag && so.diag.groupes===3,"le test de placement doit être terminé après 3 séances ("+(so&&so.diag&&so.diag.groupes)+")");
   assert(Object.keys(so.niv).filter(k=>so.niv[k]>0).length>=10,"compétences du socle ouvertes : "+JSON.stringify(so.niv));
   const socleCartes=Object.keys(cartes.c).filter(id=>/^(c|v):/.test(id)).length; assert(socleCartes>40,"trop peu de cartes du socle : "+socleCartes);
+  const bo=so.boss||{}; const tent=Object.entries(bo).flatMap(([c,b])=>(b.tentatives||[]).map(x=>({c,...x})));
+  const dbl=new Set(); tent.forEach(x=>{ const k=x.c+"|"+x.date; assert(!dbl.has(k),"deux tentatives du même boss le même jour : "+k); dbl.add(k); });
+  assert(tent.length>0,"aucun boss tenté en 60 jours"); assert(tent.some(x=>x.ok),"aucun boss gagné en 60 jours");
+  assert(new Set(durees).size>=3,"durées choisies : "+[...new Set(durees)].join(","));
+  console.log("✓ Jeu : "+tent.length+" boss tentés ("+tent.filter(x=>x.ok).length+" gagnés), jamais deux fois le même jour ; durées choisies "+[20,30,45,60].map(x=>x+" min ×"+durees.filter(y=>y===x).length).join(", "));
   console.log("✓ Socle : placement en 3 séances, niveaux "+Object.entries(so.niv).map(([k,v])=>k+"="+v).join(" ")+", "+socleCartes+" cartes de calcul et de conjugaison, "+tapeesTot+" réponses tapées");
   /* dépôt : tous les bilans arrivent (y compris ceux faits sans clé ou hors ligne), une seule fois chacun, bien formés */
   await seance(isoJ(61)+"T18:00:00",{}); /* une dernière ouverture pour vider la file */

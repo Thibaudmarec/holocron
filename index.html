@@ -198,6 +198,12 @@ strong.term{color:var(--gold-ink);text-decoration:underline}
 ol.papier{text-align:left;font-size:1.15rem;line-height:1.6}
 ol.papier.corrige .tok{font-size:1.1rem}
 .minuteur{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:1rem 0 .3rem}
+.arbre .branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.4rem 1.2rem}
+.arbre h3{margin:.4rem 0 .2rem;font-size:1rem}
+.arbre .branche{display:flex;justify-content:space-between;gap:.6rem;margin:.1rem 0;font-size:.92rem}
+.arbre .feuilles{color:var(--gold);letter-spacing:.12em;white-space:nowrap}
+.boss-pret{font-weight:700;color:var(--gold-ink)}
+.btn.opt.defaut{outline:2px solid var(--gold)}
 .minuteur div{height:100%;width:0;background:var(--gold);transition:width 1s linear}
 #etatDepot{min-height:1em}
 details summary{cursor:pointer;font-weight:700;margin:.6rem 0}
@@ -6793,7 +6799,9 @@ function charger(){
     D.lecons=toutes.filter(aDecouvrir);
     D.leconDuJour=D.lecons.slice().sort(function(a,b){ var ea=a.echeance||"9999", eb=b.echeance||"9999"; return ea<eb?-1:ea>eb?1:a._ordre-b._ordre; })[0]||null;
     return m ? Store.set("etat/cartes",D.cartes) : null;
-  }).then(function(){ return Store.get("etat/socle"); }).then(function(es){
+  }).then(function(){ return Store.get("etat/reprise"); }).then(function(r){ D.reprise=r;
+    return Store.get("etat/chasse"); }).then(function(ch){ D.chasse=ch&&ch.cycle?ch:null;
+    return Store.get("etat/socle"); }).then(function(es){
     var m2=migrerSocle(es); debloquerSocle();
     return m2 ? sauverSocle() : null;
   }).then(function(){
@@ -6860,7 +6868,7 @@ function itemsLecon(L){
    État dans la tablette : etat/cartes = {v, c:{id:{b,due,n,ok,err,vu,cree}}, intro:{date:nb}, carnet:[mots importés], rates:[clés traitées], lecons:[ids découvertes ou migrées]} */
 var INTERVALLES=[1,2,4,8,16,32,64], ANCRAGE=91, NOUVELLES_PAR_JOUR=15;
 var BUDGET_CARTES={3:240,4:300,5:420,6:540,0:540,1:360,2:900}; /* secondes réservées aux cartes du jour, selon le jour */
-var COUT={flash:8, conj:15, diag:70, intro:8, essentiel:60, recite:45, qcm:25, rcev:25, piege:20, regle:40, decouverte:120, dictMot:20, relecture:35, corrMot:12, maman:10, cahierDyn:280, choixMode:1800, ouverture:30};
+var COUT={boss:240, flash:8, conj:15, diag:70, intro:8, essentiel:60, recite:45, qcm:25, rcev:25, piege:20, regle:40, decouverte:120, dictMot:20, relecture:35, corrMot:12, maman:10, cahierDyn:280, choixMode:1800, ouverture:30};
 var PAPIER={papier:1, rcev:1, decouverte:1, dictMot:1, relecture:1, corrMot:1, maman:1, cahierDyn:1, choixMode:1};
 function idMot(m){ return "m:"+norm(m); }
 function idPiege(p){ return "p:"+norm(p.phrase); }
@@ -7230,18 +7238,20 @@ function progresserSocle(){
   COMPETENCES.forEach(function(c){
     var n=niveau(c.id); if(!n || n>=5) return;
     if(c.genre==="fait"){
-      var fs=faits(c.id,n); if(!fs.length){ D.socle.niv[c.id]=n+1; monte.push(c.id); return; }
+      var fs=faits(c.id,n); if(!fs.length){ var tous=[]; for(var k=1;k<n;k++) tous=tous.concat(faits(c.id,k)); var vites=tous.filter(function(f){ var e=D.cartes.c[f.id]; return e && (e.b||0)>=2; }); if(vites.length>=0.85*tous.length) bossPret(c.id,n); return; }
       var ent=fs.filter(function(f){ return D.cartes.c[f.id]; }), bons=ent.filter(function(f){ return (D.cartes.c[f.id].b||0)>=1 && (D.cartes.c[f.id].ok||0)>=1; });
-      if(ent.length===fs.length && bons.length>=0.85*fs.length){ D.socle.niv[c.id]=n+1; monte.push(c.id); }
+      if(ent.length===fs.length && bons.length>=0.85*fs.length) bossPret(c.id,n);
     } else {
       var h=(D.socle.stats[c.id]||[]).filter(function(x){ return x.n===n; }).slice(-10);
       if(h.length>=10){ var t=h.filter(function(x){ return x.ok; }).length/h.length;
-        if(t>=0.85){ D.socle.niv[c.id]=n+1; monte.push(c.id); D.socle.stats[c.id]=[]; }
+        if(t>=0.85) bossPret(c.id,n);
         else if(t<0.7 && n>1){ D.socle.niv[c.id]=n-1; D.socle.stats[c.id]=[]; } }
     }
   });
   return monte;
 }
+/* niveau maîtrisé : le boss de passage est prêt (lot L4) */
+function bossPret(cid,n){ D.socle.boss=D.socle.boss||{}; var b=D.socle.boss[cid]=D.socle.boss[cid]||{tentatives:[]}; if(b.niv!==n){ b.niv=n; b.pret=true; } }
 function noterStat(compId,niv,ok){ var s=D.socle.stats[compId]=(D.socle.stats[compId]||[]); s.push({n:niv, ok:!!ok}); if(s.length>40) s.splice(0,s.length-40); }
 /* Cartes nouvelles du socle : faits du niveau en cours (entrelacés entre compétences), plus quelques contrôles de niveaux déjà acquis */
 function socleNeuves(max){
@@ -7356,10 +7366,11 @@ function vueAccueil(){
   S=null;
   var e=energie(), obj=120, charge=Math.min(1,e/obj);
   document.documentElement.style.setProperty("--charge",charge.toFixed(2));
-  var cfg=JOURS[dowOf(D.today)], active=seanceActive(), action;
-  if(active) action='<button class="btn principal" id="go">Reprendre ma séance</button><p class="note">Il reste '+fmt(active.fin-Date.now())+'.</p>';
+  var cfg=JOURS[dowOf(D.today)], rp=repriseValide(), active=rp?null:seanceActive(), action;
+  if(rp) action='<button class="btn principal" id="go">Reprendre ma séance</button><p class="note">Tu reprends là où tu t\'étais arrêté. Il te restait '+fmt(rp.reste)+'.</p>';
+  else if(active) action='<button class="btn principal" id="go">Reprendre ma séance</button><p class="note">Il reste '+fmt(active.fin-Date.now())+'.</p>';
   else if(!composer(dowOf(D.today)).items.length) action='<p class="fait">Pas de séance à l\'écran aujourd\'hui.</p>';
-  else if(peutCommencer()) action='<button class="btn principal" id="go">Commencer ma séance</button><p class="note">'+((dowOf(D.today)===6||dowOf(D.today)===0)?DUREE_WEEKEND:DUREE_MIN)+' minutes au maximum.</p>';
+  else if(peutCommencer()) action='<button class="btn principal" id="go">Commencer ma séance</button><p class="note">Tu choisis la durée avec maman : 20, 30, 45 ou 60 minutes.</p>';
   else action='<p class="fait">Séance du jour terminée.</p><p class="note">Le Holocron se recharge. Prochaine séance demain.</p>';
   app.innerHTML='<header>'+cube()+
     '<h1>Le Holocron d\'Erwan</h1>'+
@@ -7368,13 +7379,14 @@ function vueAccueil(){
     '<p class="energie"><strong>'+e+'</strong> points d\'énergie cette semaine, objectif '+obj+'</p>'+
     '<p class="jour">'+cfg.nom+'<span>'+esc(cfg.etape)+'</span></p>'+
     '</header><section class="action">'+action+'</section>'+
-    tableauHTML()+
-    (active?'':'<p class="action"><button class="btn second" id="rev">🧠 Révisions</button> <button class="btn second" id="dep">📸 Déposer</button></p><p class="note" id="etatDepot"></p>')+
+    tableauHTML()+arbreHTML()+
+    ((active||rp)?'':'<p class="action"><button class="btn second" id="niveau">⚔️ Niveau</button> <button class="btn second" id="rev">🧠 Révisions</button> <button class="btn second" id="dep">📸 Déposer</button></p><p class="note" id="etatDepot"></p>')+
     '<footer>'+boutonGuide()+' <button class="lien" id="parents">Espace parents</button></footer>';
   var rv=$("#rev"); if(rv) rv.onclick=vueRevisions;
   var dp=$("#dep"); if(dp) dp.onclick=function(){ vueDepot(); };
   majEtatDepot();
-  var go=$("#go"); if(go) go.onclick=function(){ demarrer(active); };
+  var nv=$("#niveau"); if(nv) nv.onclick=vueNiveau;
+  var go=$("#go"); if(go) go.onclick=function(){ if(rp) reprendre(rp); else if(active) demarrer(active); else vueDuree(); };
   $("#parents").onclick=vueCode; brancherGuide();
 }
 
@@ -7414,19 +7426,21 @@ function piegesRegle(n){
 }
 function packDuJour(jour){ return D.packs ? D.packs[jour===6?"pack1":"pack2"] : null; }
 function dureeDuJour(jour){ return (jour===6||jour===0)?DUREE_WEEKEND:DUREE_MIN; }
-function coutItem(x){ return x.t==="papier" ? x.d.duree+40 : (COUT[x.t]||25); }
+function coutItem(x){ return x.t==="papier" ? x.d.duree+40 : x.t==="choixMode" && x.court ? 1000 : (COUT[x.t]||25); }
 function estimer(items){ return items.reduce(function(t,x){ return t+coutItem(x); },0); }
 function papier(items){ return items.reduce(function(t,x){ return t+(PAPIER[x.t]?coutItem(x):0); },0); }
-function composer(jour){
-  var blocs=[], mots=D.contenu.mots||[], limite=dureeDuJour(jour)*60;
+function composer(jour,duree){
+  var blocs=[], mots=D.contenu.mots||[], dureeC=duree||dureeParDefaut(jour), limite=dureeC*60, court=(jour===6||jour===0) && dureeC<45;
   /* 2. le cycle de la dictée */
   var dictee=[];
   if(jour===3) dictee = D.contenu.id===D.cycle ? [it("regle",null)].concat(rcev(melange(mots))) : [it("decouverte",null)]; /* feuille pas encore chargée : découverte sur papier */
   else if(jour===4) dictee=cahier(melange(mots)).concat([it("maman",null)]);
   else if(jour===5) dictee=rcev(motsDurs(12)).concat(piegesRegle(4));
-  else if(jour===6 || jour===0) dictee = packDuJour(jour) ? [it("choixMode",packDuJour(jour))] : rcev(melange(mots));
+  else if(jour===6 || jour===0) dictee = packDuJour(jour) ? [it("choixMode",packDuJour(jour),{court:court})] : rcev(melange(mots)); /* moins de 45 min : la chasse aux pièges passe au lendemain */
   else if(jour===1) dictee=rcev(motsDurs(10)).concat([it("cahierDyn",null)]).concat(piegesRegle(3));
   if(dictee.length) blocs.push({cle:"dictee", nom:JOURS[jour].etape, items:dictee});
+  /* chasse aux pièges reportée d'une grande dictée courte */
+  var ch=D.chasse; if(ch && ch.cycle===D.cycle && ch.date<D.today && D.packs && D.packs[ch.pack]) blocs.unshift({cle:"chasse", nom:"La chasse aux pièges de ta grande dictée", texte:"Hier, tu as fait ta grande dictée en version courte. Voici sa chasse aux pièges.", items:[it("chasse",D.packs[ch.pack],{reporte:true})]});
   /* 3. contrôle blanc la veille d'un contrôle connu : toutes les questions de la leçon, mélangées */
   (PUBLIE.lecons||[]).filter(function(l){ return l.echeance && addDays(l.echeance,-1)===D.today; }).forEach(function(L){
     blocs.push({cle:"controle", nom:"Contrôle blanc : "+(L.titre||L.matiere), texte:"Demain, contrôle ! Voici toutes les questions de la leçon, mélangées, comme le vrai.", items:melange(cartesLecon(L).map(function(c){ return c.id; })).map(itemCarte)});
@@ -7446,9 +7460,12 @@ function composer(jour){
     if(!blocs.length || deja+coutL<=limite) blocs.push({cle:"lecon", nom:"La leçon : "+(L.titre||L.matiere||"du jour"), items:li, lecon:L._id});
   }
   [bProfil,bDiag,bSocle].forEach(function(b){ if(b) blocs.push(b); });
+  /* un boss, si le temps le permet */
+  var bb=bossDisponibles()[0], tot0=blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0)+(du.ids.length+du.neuves.length?0:0);
+  if(bb && !bDiag) blocs.push({cle:"boss", nom:"⚔️ "+bb.titre, texte:bb.regle+" Une seule tentative aujourd'hui.", items:[it("boss",bb)]});
   /* si tout ne tient pas dans la durée : on raccourcit d'abord le socle, puis l'entraînement ciblé, puis on reporte la leçon */
   var total=function(){ return blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0); };
-  ["socle","profil","diag"].forEach(function(cle){ var b=blocs.find(function(x){ return x.cle===cle; }); if(!b) return;
+  ["boss","socle","profil","diag"].forEach(function(cle){ var b=blocs.find(function(x){ return x.cle===cle; }); if(!b) return;
     while(total()>limite && b.items.length>1) b.items.pop();
     if(total()>limite && cle!=="diag") blocs.splice(blocs.indexOf(b),1); });
   var bl=blocs.find(function(x){ return x.cle==="lecon"; }); if(bl && total()>limite && blocs.length>1) blocs.splice(blocs.indexOf(bl),1);
@@ -7456,7 +7473,7 @@ function composer(jour){
   if(ANGLAIS_ACTIF) blocs.push({cle:"anglais", nom:"English ear", items:tirer(D.deck,NB_ANGLAIS[jour]||4).map(function(d){return it("en",d);})});
   var items=[];
   blocs.forEach(function(b,i){ items.push({t:"intro",bloc:b,num:i+1,total:blocs.length}); b.items.forEach(function(x){ x.bloc=b; x.num=i+1; x.total=blocs.length; items.push(x); }); });
-  return {items:items, blocs:blocs, neuves:du.neuves};
+  return {items:items, blocs:blocs, neuves:du.neuves, duree:dureeC};
 }
 /* Remplace l'élément courant par une liste d'éléments calculée pendant la séance */
 function deplier(nouveaux){
@@ -7513,15 +7530,16 @@ function brancherTokens(){ document.querySelectorAll(".tok").forEach(function(b)
 function phrasesDe(txt){ return (txt.match(/[^.!?…]+[.!?…]+[»"]?\s*|[^.!?…]+$/g)||[txt]).map(function(s){ return s.trim(); }).filter(Boolean); }
 
 /* ================= SÉANCE ================= */
-function demarrer(active){
-  var jour=dowOf(D.today), comp=composer(jour), id, fin;
+function demarrer(active,duree,compChoisie){
+  var jour=dowOf(D.today), comp=compChoisie||composer(jour,duree), id, fin;
+  duree=comp.duree||duree||dureeParDefaut(jour);
   var p;
   if(active){ id=active._id; fin=active.fin; p=Promise.resolve(); }
   else {
     var nb=seancesDu(D.today).length;
-    id=D.today+(nb?"-"+(nb+1):""); fin=Date.now()+dureeDuJour(jour)*60000;
+    id=D.today+(nb?"-"+(nb+1):""); fin=Date.now()+duree*60000;
     var doc={date:D.today, cycle:D.cycle, contenu:D.contenu.id, debut:Date.now(), fin:fin, termine:false, points:0, pieges:[], missions:{}, ouvertures:[],
-      duree:dureeDuJour(jour), estime:estimer(comp.items), papier:papier(comp.items), cartes:comp.items.filter(function(x){ return x.bloc && x.bloc.cle==="cartes"; }).length};
+      duree:duree, ordre:comp.blocs.map(function(b){ return b.cle; }), estime:estimer(comp.items), papier:papier(comp.items), cartes:comp.items.filter(function(x){ return x.bloc && x.bloc.cle==="cartes"; }).length};
     /* les cartes nouvelles de la séance entrent dans le planificateur (dues dès aujourd'hui) */
     comp.neuves.forEach(function(id2){ if(!D.cartes.c[id2]) D.cartes.c[id2]=carteVide(); });
     D.cartes.intro[D.today]=(D.cartes.intro[D.today]||0)+comp.neuves.length;
@@ -7533,13 +7551,14 @@ function demarrer(active){
     });
   }
   p.then(function(){
-    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
+    S={id:id, duree:duree, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
     afficher();
   }).catch(function(){ vueErreur("Impossible de démarrer la séance. Vérifie la connexion et réessaie."); });
 }
 
 function afficher(){
   if(S.items[S.i].t==="cahierDyn") deplierCahierLundi();
+  sauverReprise();
   var x=S.items[S.i], b=x.bloc;
   var dans=b.items, rang=dans.indexOf(x)+1;
   app.innerHTML='<div class="barre"><span class="mission">Mission '+x.num+' sur '+x.total+'</span>'+
@@ -7551,9 +7570,9 @@ function afficher(){
   var pr=$("#prec"); if(pr) pr.onclick=reculer;
   /* carte déjà faite (on est revenu en arrière) : ce qu'il y refait ne compte pas une 2e fois */
   S.fait=S.fait||{}; S.t0=Date.now(); S.attendu=null; S.socleStats=S.socleStats||[]; S.diag=S.diag||{}; S.diagDetail=S.diagDetail||[];
-  S.snap = S.fait[S.i] ? {pieges:S.pieges.length, resMots:(S.resMots||[]).length, lecOk:S.lecOk.length, lecRates:S.lecRates.length, orthRates:(S.orthRates||[]).length, res:S.res.length, socleStats:S.socleStats.length, points:S.points} : null;
+  S.snap = S.fait[S.i] ? {pieges:S.pieges.length, resMots:(S.resMots||[]).length, lecOk:S.lecOk.length, lecRates:S.lecRates.length, orthRates:(S.orthRates||[]).length, res:S.res.length, socleStats:S.socleStats.length, boss:(S.boss||[]).length, points:S.points} : null;
   ({intro:vueIntro, decouverte:vueDecouverte, piege:vuePiege, dictMot:vueDictMot, relecture:vueRelecture, corrMot:vueCorrMot,
-    regle:vueRegle, rcev:vueRcev, maman:vueMaman, choixMode:vueChoixMode, dictPhrase:vueDictPhrase, remise:vueRemise, dictParent:vueDictParent, corrTexte:vueCorrTexte, rendre:vueRendre, chasse:vueChasse, flash:vueFlash, conj:vueConj, papier:vuePapier, diag:vueDiag, en:vueEn, essentiel:vueEssentiel, recite:vueRecite, qcm:vueQcm, ouverture:vueOuverture})[x.t](x);
+    regle:vueRegle, rcev:vueRcev, maman:vueMaman, choixMode:vueChoixMode, dictPhrase:vueDictPhrase, remise:vueRemise, dictParent:vueDictParent, corrTexte:vueCorrTexte, rendre:vueRendre, chasse:vueChasse, flash:vueFlash, conj:vueConj, papier:vuePapier, diag:vueDiag, boss:vueBoss, en:vueEn, essentiel:vueEssentiel, recite:vueRecite, qcm:vueQcm, ouverture:vueOuverture})[x.t](x);
 }
 function carte(h){ $("#carte").innerHTML=h; }
 function retour(h,c){ var r=$("#retour"); r.className="retour "+(c||""); r.innerHTML=h; }
@@ -7579,7 +7598,7 @@ function suivant(label){
 function annulerDoublon(){
   var n=S.snap; if(!n) return;
   S.pieges.length=n.pieges; if(S.resMots) S.resMots.length=n.resMots; S.lecOk.length=n.lecOk; S.lecRates.length=n.lecRates;
-  if(S.orthRates) S.orthRates.length=n.orthRates; S.res.length=n.res; S.socleStats.length=n.socleStats; S.points=n.points; S.snap=null;
+  if(S.orthRates) S.orthRates.length=n.orthRates; S.res.length=n.res; S.socleStats.length=n.socleStats; if(S.boss) S.boss.length=n.boss; S.points=n.points; S.snap=null;
 }
 function reculer(){
   if(!S || S.i<=0) return;
@@ -7847,9 +7866,9 @@ function vueChoixMode(x){
   document.querySelectorAll(".opt").forEach(function(b){
     b.onclick=function(){
       var ph=phrasesDe(p.texteA), suite;
-      if(b.dataset.m==="holo") suite=ph.map(function(f,i){ return it("dictPhrase",f,{n:i+1,total:ph.length}); }).concat([it("relecture",ph), it("corrTexte",p,{mode:"holo"}), it("chasse",p)]);
-      else suite=[it("remise",p), it("dictParent",p), it("corrTexte",p,{mode:"parent"}), it("rendre",p), it("chasse",p)];
-      S.modeDictee=b.dataset.m;
+      if(b.dataset.m==="holo") suite=ph.map(function(f,i){ return it("dictPhrase",f,{n:i+1,total:ph.length}); }).concat([it("relecture",ph), it("corrTexte",p,{mode:"holo"})]).concat(x.court?[]:[it("chasse",p)]);
+      else suite=[it("remise",p), it("dictParent",p), it("corrTexte",p,{mode:"parent"}), it("rendre",p)].concat(x.court?[]:[it("chasse",p)]);
+      S.modeDictee=b.dataset.m; S.court=!!x.court;
       deplier(suite); afficher();
     };
   });
@@ -7897,7 +7916,7 @@ function vueCorrTexte(x){
       else S.pieges.push({r:"texte",x:w});
     });
     (D.contenu.mots||[]).forEach(function(m){ S.res.push({id:idMot(m.mot), ok:!fauxListe[m.mot]}); });
-    S.cahier=true; gagner(5);
+    S.cahier=true; gagner(5); if(S.court) S.missions.dictee=true; /* version courte : la dictée suffit pour la mission du jour */
     retour(faux.length ? (faux.length+' mot'+(faux.length>1?'s':'')+' à corriger : barre-les et récris-les juste dans la marge. +5 pour la dictée.') : 'Zéro faute ? Bravo, Jedi ! +5',"bon");
     parler(faux.length ? "Barre les mots faux et récris-les juste dans la marge." : "Zéro faute ? Bravo !");
     suivant();
@@ -7924,7 +7943,7 @@ function vueChasse(x){
       if(trouve[k]){ n++; gagner(2); } else S.pieges.push({r:"chasse",x:e.faute+" → "+e.correction});
       return '<li>'+(trouve[k]?'✓ ':'✗ ')+esc(e.faute)+' → <strong>'+esc(e.correction)+'</strong> '+esc(e.test||"")+'</li>';
     }).join("");
-    S.missions.dictee=true;
+    if(x.reporte) S.missions.chasseReportee=true; else { S.missions.dictee=true; S.missions.chasse=true; }
     retour('<strong>'+n+' sur '+fautes.length+' trouvées.</strong><ul class="pieges">'+lignes+'</ul>'+
       (fausses.length?'<p>Ces mots étaient justes : '+esc(fausses.join(", "))+'.</p>':''), n===fautes.length?"bon":"warn");
     parler(n+" sur "+fautes.length+" trouvées.");
@@ -8014,7 +8033,8 @@ function vuePapier(x){
     $("#verif").onclick=function(){
       var rates={}; document.querySelectorAll(".tok.sel").forEach(function(t){ rates[t.dataset.i]=true; });
       document.querySelectorAll(".tok").forEach(function(t){ t.disabled=true; });
-      var bons=0; p.items.forEach(function(i,k){ var ok=!rates[k]; if(ok) bons++; else S.pieges.push({r:"papier",x:i.q+" → "+i.r}); S.socleStats.push({comp:x.comp, niv:x.niv, ok:ok}); });
+      var bons=0; p.items.forEach(function(i,k){ var ok=!rates[k]; if(ok) bons++; else S.pieges.push({r:"papier",x:i.q+" → "+i.r}); if(!x.boss) S.socleStats.push({comp:x.comp, niv:x.niv, ok:ok}); });
+      if(x.boss){ var okb=bons===p.items.length; S.boss=S.boss||[]; S.boss.push({comp:x.boss.cid, niv:x.boss.n, ok:okb, score:bons, nb:p.items.length}); if(okb) gagner(20); }
       S.cahier=true; gagner(bons);
       retour(bons===p.items.length?"Tout juste ! +"+bons:bons+" sur "+p.items.length+". Corrige proprement sur ton cahier ce qui était faux. +"+bons, bons===p.items.length?"bon":"warn");
       suivant();
@@ -8050,6 +8070,178 @@ function vueDiag(x){
   };
   if(Q.conj){ var c=Q.q.c; questionTapee(x,{entete:entete+'<p class="petit">Au <strong>'+esc(TEMPS[cid].nom)+'</strong>. Tape seulement le verbe.</p>', question:esc(c.pron)+' <span class="verbe">('+esc(Q.q.verbe)+')</span> …', num:false, rep:c.ok, correction:esc(c.f), fini:fin}); }
   else questionTapee(x,{entete:entete, question:esc(Q.q.q)+(/[?]/.test(Q.q.q)?'':' = ?'), num:true, rep:Q.q.rep, correction:esc(Q.q.rep[0]), fini:fin});
+}
+
+/* ================= JEU ET DURÉE (v3, lot L4) =================
+   Durée choisie chaque jour avec maman (20, 30, 45 ou 60 min) ; Erwan choisit l'ORDRE de ses missions (jamais leur contenu) ;
+   les cartes du jour restent toujours en premier ; reprise là où il s'est arrêté ; arbre de compétences ; boss de passage
+   de niveau (une tentative par boss et par jour) ; défis libres « ⚔️ Niveau » hors séance (comptent pour l'arbre, pas pour le contrat). */
+var DUREES=[20,30,45,60];
+function dureeParDefaut(jour){ return (jour===6||jour===0)?DUREE_WEEKEND:DUREE_MIN; }
+/* durée minimale : le cycle de la dictée ne se raccourcit pas */
+function dureePossible(jour,d){
+  var c=composer(jour,d), dict=c.blocs.filter(function(b){ return b.cle==="dictee"||b.cle==="chasse"; });
+  return dict.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0)+COUT.intro+60 <= d*60;
+}
+function vueDuree(){
+  var jour=dowOf(D.today), def=dureeParDefaut(jour);
+  app.innerHTML='<main class="carte" id="carte"><p class="consigne">Choisis avec maman.</p><h2>Combien de temps aujourd\'hui ?</h2><div class="choix">'+
+    DUREES.map(function(d){ var ok=dureePossible(jour,d); return '<button class="btn opt'+(d===def?' defaut':'')+'" data-duree="'+d+'"'+(ok?'':' disabled')+'>'+d+' min</button>'; }).join("")+'</div>'+
+    ((jour===6||jour===0)&&D.packs?'<p class="note">Moins de 45 minutes : la chasse aux pièges de ta grande dictée passe à demain.</p>':'')+
+    (DUREES.some(function(d){ return !dureePossible(jour,d); })?'<p class="note">Les durées grisées sont trop courtes pour la dictée du jour.</p>':'')+
+    '<button class="lien" id="ret">Retour</button></main>';
+  parler("Combien de temps aujourd'hui ? Choisis avec maman.");
+  document.querySelectorAll("[data-duree]").forEach(function(b){ b.onclick=function(){ vueOrdre(+b.dataset.duree); }; });
+  $("#ret").onclick=vueAccueil;
+}
+/* Erwan touche ses missions dans l'ordre où il veut les faire (les cartes du jour restent en premier) */
+function vueOrdre(duree){
+  var jour=dowOf(D.today), comp=composer(jour,duree), fixes=comp.blocs.filter(function(b){ return b.cle==="cartes"; }), libres=comp.blocs.filter(function(b){ return b.cle!=="cartes"; });
+  if(libres.length<2){ demarrer(null,duree,comp); return; }
+  var ordre=[];
+  var dessiner=function(){
+    carte('<p class="consigne">C\'est toi qui choisis !</p><h2>Dans quel ordre veux-tu faire tes missions ?</h2>'+
+      (fixes.length?'<p class="note">D\'abord, toujours : '+esc(fixes[0].nom)+'.</p>':'')+
+      '<div class="choix colonne">'+libres.map(function(b,i){ var k=ordre.indexOf(i); return '<button class="btn opt" data-i="'+i+'"'+(k>=0?' disabled':'')+'>'+(k>=0?(k+1+(fixes.length?1:0))+'. ':'')+esc(b.nom)+'</button>'; }).join("")+'</div>'+
+      (ordre.length===libres.length?'<button class="btn principal" id="verif">C\'est parti !</button>':'<p class="note">Touche les missions une par une.</p>')+
+      (ordre.length?'<button class="lien" id="raz">Recommencer</button>':''));
+    document.querySelectorAll("[data-i]").forEach(function(b){ b.onclick=function(){ ordre.push(+b.dataset.i); dessiner(); }; });
+    var v=$("#verif"); if(v) v.onclick=function(){ comp.blocs=fixes.concat(ordre.map(function(i){ return libres[i]; })); renumeroter(comp); demarrer(null,duree,comp); };
+    var r=$("#raz"); if(r) r.onclick=function(){ ordre=[]; dessiner(); };
+  };
+  app.innerHTML='<main class="carte" id="carte"></main>';
+  dessiner();
+  parler("Dans quel ordre veux-tu faire tes missions ? Touche-les une par une.");
+}
+function renumeroter(comp){
+  var items=[];
+  comp.blocs.forEach(function(b,i){ items.push({t:"intro",bloc:b,num:i+1,total:comp.blocs.length}); b.items.forEach(function(x){ x.bloc=b; x.num=i+1; x.total=comp.blocs.length; items.push(x); }); });
+  comp.items=items; return comp;
+}
+
+/* ---------- Reprise de séance ---------- */
+function sauverReprise(){
+  if(!S || S.revision) return;
+  var blocs=[]; S.items.forEach(function(x){ if(x.bloc && blocs.indexOf(x.bloc)<0) blocs.push(x.bloc); });
+  var doc={id:S.id, date:D.today, i:S.i, reste:Math.max(60000,S.fin-Date.now()), duree:S.duree, points:S.points, pieges:S.pieges, missions:S.missions, ouvertures:S.ouvertures,
+    leconFaite:S.leconFaite, lecOk:S.lecOk, lecRates:S.lecRates, res:S.res, socleStats:S.socleStats||[], diag:S.diag||{}, diagDetail:S.diagDetail||[], boss:S.boss||[], resMots:S.resMots||[],
+    orthRates:S.orthRates||[], cahier:!!S.cahier, modeDictee:S.modeDictee||null, court:!!S.court, blocsNoms:S.blocsNoms||[],
+    blocs:blocs.map(function(b){ return {cle:b.cle, nom:b.nom, texte:b.texte||null, lecon:b.lecon||null, groupe:b.groupe}; }),
+    items:S.items.map(function(x){ var o={}; for(var k in x) if(k!=="bloc") o[k]=x[k]; o._b=blocs.indexOf(x.bloc); return o; })};
+  try{ Store.set("etat/reprise",JSON.parse(JSON.stringify(doc))); }catch(e){}
+}
+function repriseValide(){ var r=D.reprise; return r && r.date===D.today && r.items && r.i<r.items.length && seancesDu(D.today).some(function(s){ return s._id===r.id && !s.termine; }) ? r : null; }
+function reprendre(r){
+  var blocs=r.blocs.map(function(b){ b.items=[]; return b; });
+  var items=r.items.map(function(o){ var b=blocs[o._b]; delete o._b; o.bloc=b; if(o.t!=="intro") b.items.push(o); return o; });
+  S={id:r.id, items:items, i:r.i, points:r.points, pieges:r.pieges, missions:r.missions, ouvertures:r.ouvertures, leconFaite:r.leconFaite, lecOk:r.lecOk, lecRates:r.lecRates,
+    res:r.res, socleStats:r.socleStats, diag:r.diag, diagDetail:r.diagDetail, boss:r.boss, resMots:r.resMots, orthRates:r.orthRates, cahier:r.cahier, modeDictee:r.modeDictee, court:r.court,
+    blocsNoms:r.blocsNoms, duree:r.duree, fin:Date.now()+r.reste, alerte:false, fait:{}};
+  for(var k=0;k<r.i;k++) S.fait[k]=true; /* ce qui est fait ne recompte pas */
+  if(S.items[S.i].t==="intro" || !S.items[S.i].bloc) {}
+  afficher();
+}
+
+/* ---------- Boss : épreuve de passage de niveau ---------- */
+function bossDe(cid,n){
+  var C=comp(cid);
+  if(C.genre==="papier") return {cid:cid, n:n, papier:true, nb:0, temps:0, seuil:1, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:"Un exercice sur le cahier, tout juste."};
+  if(C.dom==="langue") return {cid:cid, n:n, nb:15, temps:300, seuil:1, titre:"Le boss du "+TEMPS[cid].nom+" (niveau "+n+" → "+(n+1)+")", regle:"15 verbes au "+TEMPS[cid].nom+", sans faute, en 5 minutes."};
+  var nb=n>=4?40:n>=2?30:20;
+  if(C.genre==="gen") return {cid:cid, n:n, nb:15, temps:180, seuil:0.9, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:"15 calculs en 3 minutes, 90 % justes."};
+  return {cid:cid, n:n, nb:nb, temps:120, seuil:0.9, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:nb+" calculs en 2 minutes, 90 % justes."};
+}
+function questionBoss(B){
+  var C=comp(B.cid), n=Math.random()<0.6?B.n:hasardEntre(1,B.n);
+  if(C.genre==="gen") return {q:genereQ(B.cid,n), conj:false};
+  var fs=[]; for(var k=n;k>=1 && !fs.length;k--) fs=faits(B.cid,k);
+  var f=fs[hasardEntre(0,fs.length-1)];
+  return {q:f, conj:C.dom==="langue"};
+}
+/* boss disponibles : niveau atteint (critères remplis) et pas encore tenté aujourd'hui */
+function bossDisponibles(){
+  if(!D.socle || !D.socle.boss) return [];
+  return Object.keys(D.socle.boss).filter(function(cid){ var b=D.socle.boss[cid]; return b.pret && b.niv===niveau(cid) && b.derniere!==D.today && niveau(cid)<5; })
+    .map(function(cid){ return bossDe(cid,niveau(cid)); });
+}
+function vueBoss(x){
+  var B=x.d;
+  if(B.papier){ var pap=generePapier(B.cid,B.n); pap.items=pap.items.slice(0,4); x.d2=pap; return vuePapierBoss(x,pap); }
+  x.etat=x.etat||{phase:"intro", k:0, justes:0, debut:0};
+  var e=x.etat;
+  if(e.phase==="intro"){
+    carte('<p class="consigne">⚔️ Épreuve de passage</p><h2>'+esc(B.titre)+'</h2><p>'+esc(B.regle)+'</p><p class="note">Une seule tentative aujourd\'hui. Si tu échoues, le boss t\'attend demain.</p><button class="btn principal" id="verif">Je suis prêt !</button>');
+    parler(B.titre+". "+B.regle);
+    $("#verif").onclick=function(){ e.phase="combat"; e.debut=Date.now(); vueBoss(x); };
+    return;
+  }
+  if(e.phase==="fin"){ return; }
+  var tempsFini=function(){ return Date.now()-e.debut>B.temps*1000; };
+  if(e.k>=B.nb || tempsFini()) return finBoss(x);
+  var Q=questionBoss(B), c=Q.conj?Q.q.c:null, rep=Q.conj?c.ok:Q.q.rep;
+  carte('<p class="consigne">⚔️ '+esc(B.titre)+' · '+(e.k+1)+' / '+B.nb+' · ✓ '+e.justes+'</p>'+
+    '<div class="minuteur" aria-hidden="true"><div id="barreMin" style="width:'+Math.min(100,(Date.now()-e.debut)/(B.temps*10))+'%"></div></div>'+
+    '<p class="flash-q">'+(Q.conj?esc(c.pron)+' <span class="verbe">('+esc(Q.q.verbe)+')</span> …':esc(Q.q.q)+(/[?]/.test(Q.q.q)?'':' = ?'))+'</p>'+champ(!Q.conj)+'<button class="btn principal" id="valider">'+(Q.conj?'Valider':'OK')+'</button>');
+  if(!Q.conj) brancherPave();
+  S.attendu=rep;
+  var r=$("#rep"); r.dataset.etape="reponse"; if(Q.conj) r.focus();
+  var tm=setInterval(function(){ if(!document.body.contains(r)){ clearInterval(tm); return; } var bm=$("#barreMin"); if(bm) bm.style.width=Math.min(100,(Date.now()-e.debut)/(B.temps*10))+"%"; if(tempsFini()){ clearInterval(tm); finBoss(x); } },500);
+  var valider=function(){ if(!normRep(r.value)) return; clearInterval(tm); if(estJuste(rep,r.value)) e.justes++; e.k++; vueBoss(x); };
+  $("#valider").onclick=valider; r.addEventListener("keydown",function(ev){ if(ev.key==="Enter") valider(); });
+}
+function finBoss(x){
+  var B=x.d, e=x.etat; if(e.phase==="fin") return; e.phase="fin";
+  var ok=e.justes>=Math.ceil(B.seuil*B.nb);
+  S.boss=S.boss||[]; S.boss.push({comp:B.cid, niv:B.n, ok:ok, score:e.justes, nb:B.nb});
+  if(ok){ gagner(20); bip(); }
+  carte('<p class="consigne">⚔️ '+esc(B.titre)+'</p><h2>'+(ok?'🏆 Victoire ! Niveau gagné.':'Le boss a gagné cette fois.')+'</h2><p>'+e.justes+' sur '+B.nb+(ok?'. +20':'. Le boss t\'attend demain : tu le battras.')+'</p>');
+  parler(ok?"Victoire ! Niveau gagné !":"Le boss a gagné cette fois. Il t'attend demain.");
+  suivant();
+}
+function vuePapierBoss(x,pap){
+  /* exercice papier du boss : la même mécanique, réussi seulement si tout est juste */
+  var y={t:"papier", d:pap, comp:x.d.cid, niv:x.d.n, boss:x.d, bloc:x.bloc, num:x.num, total:x.total};
+  vuePapier(y);
+}
+
+/* ---------- Arbre de compétences (accueil) ---------- */
+function arbreHTML(court){
+  if(!D.socle) return "";
+  var ouvertes=COMPETENCES.filter(function(c){ return niveau(c.id)>0; });
+  var feuilles=function(n){ var s=""; for(var i=1;i<=5;i++) s+=i<=n?"●":"○"; return s; };
+  var prets=bossDisponibles();
+  var c=D.cartes.c, ancres=Object.keys(c).filter(function(id){ return D.reg[id] && D.reg[id].type==="mot" && (c[id].b||0)>=3; }).length;
+  if(!socleOuvert()) return '<section class="semaine-bloc arbre"><h2>🌱 Mon arbre</h2><p class="note">Ton test de placement est en cours ('+D.socle.diag.groupes+' sur '+DIAG_GROUPES.length+'). Ensuite, ton arbre poussera ici.</p></section>';
+  return '<section class="semaine-bloc arbre"><h2>🌳 Mon arbre</h2>'+
+    (prets.length?'<p class="boss-pret">⚔️ Boss en vue : '+esc(prets[0].titre)+'</p>':'')+
+    (court?'':'<div class="branches">'+["calcul","langue"].map(function(dom){ return '<div><h3>'+(dom==="calcul"?"🔢 Calcul":"✍️ Conjugaison")+'</h3>'+
+      ouvertes.filter(function(x){ return x.dom===dom; }).map(function(x){ var n=niveau(x.id); return '<p class="branche"><span>'+esc(x.nom.replace(/ \(.*\)$/,""))+'</span><span class="feuilles" aria-label="niveau '+n+' sur 5">'+feuilles(n)+'</span></p>'; }).join("")+'</div>'; }).join("")+'</div>')+
+    '<p class="note">'+ouvertes.reduce(function(t,x){ return t+niveau(x.id); },0)+' feuilles sur '+ouvertes.length*5+' · '+ancres+' mots solides (8 jours et plus)</p></section>';
+}
+
+/* ---------- Défis libres : « ⚔️ Niveau » (hors séance du jour, hors contrat) ---------- */
+function vueNiveau(){
+  var prets=bossDisponibles(), dues=cartesDues(600,0).ids;
+  app.innerHTML='<div class="parents"><h2>⚔️ Niveau</h2><p class="note">Un défi en plus de ta séance. Il fait pousser ton arbre (il ne compte pas pour le contrat).</p>'+
+    '<div class="choix colonne">'+prets.map(function(B,i){ return '<button class="btn opt" data-b="'+i+'">⚔️ '+esc(B.titre)+'</button>'; }).join("")+
+    (dues.length?'<button class="btn opt" id="arene">🏟️ L\'arène : '+dues.length+' carte'+(dues.length>1?'s':'')+' à revoir</button>':'')+'</div>'+
+    (!prets.length&&!dues.length?'<p>Aucun défi pour l\'instant : ton prochain boss arrive quand tu auras bien travaillé ton niveau.</p>':'')+
+    '<button class="lien" id="ret">Retour au Holocron</button></div>';
+  document.querySelectorAll("[data-b]").forEach(function(b){ b.onclick=function(){ demarrerDefi([it("boss",prets[+b.dataset.b])],"Le boss"); }; });
+  var a=$("#arene"); if(a) a.onclick=function(){ demarrerDefi(melange(dues).map(itemCarte),"L'arène"); };
+  $("#ret").onclick=vueAccueil;
+  parler("Niveau. Choisis ton défi.");
+}
+function demarrerDefi(items,nom){
+  var b={cle:"defi", nom:nom, texte:nom==="L'arène"?"Tes cartes à revoir, toutes mélangées. Les mots s'écrivent sur ton cahier.":"Épreuve de passage de niveau.", items:items};
+  var comp=renumeroter({blocs:[b]});
+  var id="rev-"+D.today+"-"+nouvelId(), fin=Date.now()+15*60000;
+  var doc={date:D.today, cycle:D.cycle, contenu:D.contenu.id, debut:Date.now(), fin:fin, termine:false, revision:true, defi:true, points:0, pieges:[], missions:{}, ouvertures:[]};
+  Store.set("seances/"+id,doc).then(function(){
+    doc._id=id; D.seances.push(doc);
+    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, revision:true, defi:true, blocsNoms:[{cle:"defi",nom:nom,n:items.length}]};
+    afficher();
+  });
 }
 
 /* ================= RÉVISIONS (à la demande) =================
@@ -8139,9 +8331,9 @@ function fin(tempsEcoule){
   var s=S; S=null;
   var existant=D.seances.find(function(x){ return x._id===s.id; })||{};
   var doc={date:D.today, cycle:D.cycle, contenu:existant.contenu||D.contenu.id, debut:existant.debut||Date.now(), fin:s.fin,
-    termine:true, complet:!tempsEcoule, points:s.points, pieges:s.pieges, missions:s.missions, ouvertures:s.ouvertures, lecon:s.leconFaite||null,
+    termine:true, complet:!tempsEcoule, duree:s.duree||existant.duree, ordre:existant.ordre, points:s.points, pieges:s.pieges, missions:s.missions, ouvertures:s.ouvertures, lecon:s.leconFaite||null,
     motsVus:(s.resMots||[]).map(function(r){ return r.mot; }), revision:!!s.revision,
-    duree:existant.duree, estime:existant.estime, papier:existant.papier, nbCartes:existant.cartes,
+    estime:existant.estime, papier:existant.papier, nbCartes:existant.cartes,
     resultats:(s.res||[]).length, reussis:(s.res||[]).filter(function(r){ return r.ok; }).length};
   vueChargement("Le Holocron enregistre ta séance…");
   var p=Store.set("seances/"+s.id,doc);
@@ -8172,10 +8364,19 @@ function fin(tempsEcoule){
     });
     var g=DIAG_GROUPES[D.socle.diag.groupes];
     if(g && g.every(function(cid){ return D.socle.diag.res[cid]!==undefined; })){ D.socle.diag.groupes++; if(D.socle.diag.groupes>=DIAG_GROUPES.length) D.socle.diag.date=D.today; }
-    monte=progresserSocle(); debloquerSocle();
+    (s.boss||[]).forEach(function(r){
+      D.socle.boss=D.socle.boss||{}; var b=D.socle.boss[r.comp]=D.socle.boss[r.comp]||{tentatives:[]};
+      b.derniere=D.today; b.tentatives.push({date:D.today, niv:r.niv, ok:r.ok, score:r.score, nb:r.nb}); if(b.tentatives.length>30) b.tentatives.shift();
+      if(r.ok && niveau(r.comp)===r.niv){ D.socle.niv[r.comp]=r.niv+1; b.pret=false; D.socle.stats[r.comp]=[]; monte.push(r.comp); }
+    });
+    monte=monte.concat(progresserSocle()); debloquerSocle();
     p=p.then(sauverSocle);
   }
-  doc.monte=monte; doc.diag=s.diag||{};
+  doc.monte=monte; doc.diag=s.diag||{}; doc.boss=s.boss||[];
+  if(!s.revision) p=p.then(function(){ return Store.set("etat/reprise",{date:null}); });
+  /* grande dictée courte (moins de 45 min) : sa chasse aux pièges est reportée à la séance suivante */
+  if(s.missions.chasseReportee){ p=p.then(function(){ return Store.set("etat/chasse",{cycle:null}); }); }
+  if(s.court && !s.missions.chasse){ var pk=dowOf(D.today)===6?"pack1":"pack2"; p=p.then(function(){ return Store.set("etat/chasse",{cycle:D.cycle, pack:pk, date:D.today}); }); }
   doc.cahier=!!s.cahier;
   var jf=dowOf(D.today);
   if(s.missions.dictee && (jf===6||jf===0)){ /* grande dictée faite : la mission du week-end est cochée (les parents peuvent la décocher) */
@@ -8492,6 +8693,7 @@ function bilanJSON(s,doc){
     blocs:(s.blocsNoms||[]), lecon:doc.lecon, missions:doc.missions,
     items:(s.res||[]).map(function(r){ var g=D.reg[r.id]||{}; return {id:r.id, type:g.type||"", ok:r.ok, ms:(typeof r.ms==="number"?r.ms:null)}; }),
     pieges:doc.pieges, motsVus:doc.motsVus, ouvertures:doc.ouvertures, boss:[],
+    ordre:doc.ordre||null, bossTentes:doc.boss||[], defi:!!s.defi,
     socle:D.socle?{niv:D.socle.niv, monte:doc.monte||[], placement:doc.diag||{}, placementDetail:s.diagDetail||[], essais:s.socleStats||[]}:null,
     planificateur:{suivies:Object.keys(c).length, dues:dues, boites:boites}};
 }
