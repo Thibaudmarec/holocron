@@ -54,7 +54,9 @@ if(P.packs){
   const contient=(t,mot)=>mot.split(",").map(x=>x.trim().replace(/^(un|une|le|la|les)\s+/i,"")).some(c=>
     new RegExp("(^|[^"+L+"])"+c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(s|x)?(?=[^"+L+"]|$)","i").test(t));
   ["pack1","pack2"].forEach(k=>{ const p=P.packs[k]; if(!p||!p.texteA||!P.semaine) return;
-    const manquants=(P.semaine.mots||[]).map(m=>m.mot).filter(m=>!contient(p.texteA,m));
+    const formes=p.formes||{}; /* formes conjuguées ou accordées acceptées : {mot de la liste: [formes]} */
+    Object.keys(formes).forEach(k=>{ if(!(P.semaine.mots||[]).some(m=>m.mot===k)) err(k+" : pack.formes vise un mot absent de la liste"); [].concat(formes[k]).forEach(fm=>{ if(!contient(p.texteA,fm)) err("pack.formes « "+fm+" » absent du texte A"); }); });
+    const manquants=(P.semaine.mots||[]).map(m=>m.mot).filter(m=>!contient(p.texteA,m) && ![].concat(formes[m]||[]).some(fm=>contient(p.texteA,fm)));
     if(manquants.length) err(k+" : mots absents du texte A : "+manquants.join(" · ")); });
   ["pack1","pack2"].forEach(k=>{ const p=P.packs[k]; if(!p) return; if(!p.texteA||!p.texteB) err(k+" incomplet");
     (p.erreursB||[]).forEach((e,j)=>{ if(p.texteB.indexOf(e.faute)<0) err(k+" : faute "+j+" (« "+e.faute+" ») absente du texte B"); }); });

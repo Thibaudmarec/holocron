@@ -12,7 +12,7 @@ La maîtresse donne le **mercredi** une feuille (une règle d'orthographe + une 
 - Mer : la règle, puis **tous les mots** en choix piégés (la bonne écriture parmi 4 très proches).
 - Jeu : dictée orale de **tous les mots** sur le cahier, relecture, puis **maman vérifie le cahier**.
 - Ven : les **mots les plus durs** en choix piégés + phrases pièges sur la règle.
-- Sam / Dim : **grande dictée Star Wars contenant tous les mots** (Erwan choisit : avec papa/maman ou avec le Holocron qui dicte), correction mot par mot, puis **chasse aux pièges** sur la tablette (texte B).
+- Sam / Dim : **grande dictée sur le thème de la feuille, contenant tous les mots (verbes conjugués)** (Erwan choisit : avec papa/maman ou avec le Holocron qui dicte), correction mot par mot, puis **chasse aux pièges** sur la tablette (texte B).
 - Lun : mots les plus durs en choix piégés, puis dictée sur le cahier de ceux qui résistent encore. · Mar : dictée en classe.
 - « Mots les plus durs » = ratés cette semaine (choix piégés, dictées, mots signalés par les parents) d'abord, puis ceux marqués `difficile`.
 - Le Holocron compose seul la séance selon le jour. Tu ne changes que le **contenu**.
@@ -38,7 +38,7 @@ PUBLIE = {
   deck:    null ou [{mot, emoji}] (vocabulaire anglais — module en pause : ANGLAIS_ACTIF = false)
 }
 QCM = {q, options:[3], reponse (recopiée à l'identique d'une option), explication (1 phrase bienveillante)}
-pack = {texteA, surveiller:[…], texteB, erreursB:[{faute (telle qu'écrite dans texteB), correction, test}], leurres:[…]}
+pack = {texteA, formes?:{mot: [formes conjuguées/accordées dans texteA]}, surveiller:[…], texteB, erreursB:[{faute (telle qu'écrite dans texteB), correction, test}], leurres:[…]}
 ```
 
 ## Tâche « feuille » (photo de la feuille de la maîtresse)
@@ -46,9 +46,9 @@ pack = {texteA, surveiller:[…], texteB, erreursB:[{faute (telle qu'écrite dan
 2. `semaine.id` = le mercredi où la feuille a été donnée (dictée = mardi qui suit). En cas de doute sur la date de la dictée, **demande à Thibaud** avant de publier.
 3. Une phrase courte par mot, niveau CM1, contenant le mot.
 3 bis. Pour chaque mot, **3 `variantes` piégées** : des écritures fausses **très proches**, qui cherchent vraiment à piéger (accent qui change, consonne doublée ou simple, lettre muette oubliée ou ajoutée, homophone, terminaison é/er/ée, s ou x final…), en gardant l'article et les deux formes des adjectifs (« lointin, lointine »). Jamais le bon mot, jamais deux fois la même. Marque `difficile: true` sur les 12 à 18 mots les plus piégeux.
-4. 10 à 12 **phrases pièges sur la règle de la semaine** (une seule bonne option ; `test` = l'astuce qui permet de trouver). Thèmes variés, clin d'œil Star Wars bienvenu.
-5. **Deux dictées du week-end** (`packs`, cycle = même mercredi), univers **Star Wars** en texte **original** (jamais de texte existant) :
-   - texte A : **contient TOUS les mots de la liste** (le test le vérifie : nom au singulier ou au pluriel, une des deux formes pour les adjectifs, **verbes à l'infinitif** tels que sur la feuille), en phrases courtes et naturelles, et au moins 4 occasions d'appliquer la règle ; pas de guillemets ni de dialogue (le Holocron découpe le texte en phrases pour le dicter) ; `surveiller` = mots à pointer à la relecture ;
+4. 10 à 12 **phrases pièges sur la règle de la semaine** (une seule bonne option ; `test` = l'astuce qui permet de trouver). Phrases en lien avec le thème de la semaine (plus de Star Wars).
+5. **Deux dictées du week-end** (`packs`, cycle = même mercredi), **sur le thème de la feuille** (ex. « Les églises au Moyen Âge » : une visite, un chantier, une scène d'époque…), en texte **original** (jamais de texte existant), juste et pertinent sur le fond. **Plus de Star Wars** (décision Thibaud du 2026-11-28) :
+   - texte A : **contient TOUS les mots de la liste** (le test le vérifie : nom au singulier ou au pluriel, une des deux formes pour les adjectifs, **les verbes de la liste sont conjugués** quand c'est naturel — et les adjectifs accordés —, chaque forme utilisée étant déclarée dans `formes` : `{"sculpter":["sculptent"], "divin":["divine"]}` ; un mot sans forme déclarée doit apparaître tel quel), en phrases courtes et naturelles, et au moins 4 occasions d'appliquer la règle ; pas de guillemets ni de dialogue (le Holocron découpe le texte en phrases pour le dicter) ; `surveiller` = mots à pointer à la relecture ;
    - texte B : 4 ou 5 phrases, **exactement 4 erreurs** (règle ou mots de la liste), chacune un mot ou un nombre entier tel qu'écrit dans le texte (Erwan les touche à l'écran) + 1 ou 2 leurres corrects ;
    - la dictée n°2 est un autre texte, qui contient elle aussi tous les mots ; elle peut réintégrer 2 ou 3 mots difficiles des semaines passées (voir l'archive des mots dans le vault).
 6. Ajoute la semaine en haut du journal de la note du vault **« 📒 Archive des mots de dictée — Erwan »** (règle et **tous** les mots), selon le modèle de section de la note, et la règle dans « Règles déjà travaillées ». Ajoute aussi la règle (et son « À retenir ») dans **« 📚 Leçons — Erwan (CM1 2026-2027) »**.

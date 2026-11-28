@@ -214,7 +214,7 @@ details summary{cursor:pointer;font-weight:700;margin:.6rem 0}
 /* ================= RÉGLAGES ================= */
 var CODE_PARENTS = "2808";
 var DUREE_MIN = 30;                     // 30 min par défaut depuis le 08/10 (décision Thibaud)
-var DUREE_WEEKEND = 60;                 // grande dictée Star Wars du samedi et du dimanche (tous les mots)
+var DUREE_WEEKEND = 60;                 // grande dictée du samedi et du dimanche (tous les mots)
 var LANCEMENT = "2026-10-07";          // premier mercredi du contrat (validé avec Blandine le 4/10)
 var GAME_SLOT = "1h de jeu";
 
@@ -3134,20 +3134,20 @@ var PUBLIE = {
  "packs": {
   "cycle": "2026-11-25",
   "pack1": {
-   "texteA": "Dans une galaxie lointaine, un jeune Padawan découvre le récit d'un ancien siècle de la Terre. En France, au Moyen Âge, chaque croyant voulait voir une église ou une cathédrale gothique. Dès le matin, un artisan devait sculpter un portail ou le chapiteau d'une colonne. Ce travail médiéval demandait beaucoup de patience, avec un grand soin du moindre détail. Le peuple était souvent illettré, alors les images servaient à illustrer les textes religieux. Un vitrail, fait de morceaux de verre de chaque couleur, devait illuminer l'intérieur de l'édifice. L'effet de la lumière pouvait émerveiller les visiteurs. Le mur principal semblait divin et incroyable. D'abord simple ouvrier, un artisan pouvait devenir un grand maître. Aujourd'hui encore, ces lieux permettent de mieux connaitre cette époque, et un journal en parle souvent. Il est tard, et le Padawan veut permettre à ses amis de voir de beaux vitraux.",
+   "texteA": "Au Moyen Âge, en France, les croyants construisent une église dans chaque village. Dès le douzième siècle, des artisans bâtissent aussi une immense cathédrale gothique. D'abord, ils élèvent un mur épais et une haute colonne. Puis ils sculptent le portail principal et chaque chapiteau avec soin. Ce travail médiéval est incroyable : il dure parfois plus d'un siècle. Les fidèles, souvent illettrés, ne savent pas lire, alors les images illustrent les récits religieux. Un vitrail est fait de morceaux de verre de chaque couleur. Quand le soleil illumine l'intérieur de l'édifice, l'effet de la lumière émerveille les visiteurs. Ces belles fenêtres permettent de connaitre un message divin. Grâce à son talent, un simple artisan peut devenir célèbre. Aujourd'hui encore, un journal parle de ces chantiers, et chaque détail nous étonne. Il est tard quand les ouvriers rentrent chez eux.",
    "surveiller": [
-    "siècle",
-    "cathédrale gothique",
+    "croyants construisent",
+    "Dès",
+    "sculptent",
     "chapiteau",
     "médiéval",
-    "illettré",
-    "religieux",
-    "vitrail",
+    "illettrés",
+    "illustrent",
+    "récits religieux",
     "morceaux",
-    "l'intérieur",
-    "principal",
-    "aujourd'hui",
-    "beaux vitraux"
+    "illumine",
+    "émerveille",
+    "permettent"
    ],
    "texteB": "Les artisans médiévals sculptent les chapiteaux des colonnes. Les vitrails illuminent la cathédrale. Ces travaux sont incroyables. Les journals racontent la vie des croyants. Le portail principale est très beau.",
    "erreursB": [
@@ -3175,23 +3175,40 @@ var PUBLIE = {
    "leurres": [
     "chapiteaux",
     "travaux"
-   ]
+   ],
+   "formes": {
+    "permettre": [
+     "permettent"
+    ],
+    "sculpter": [
+     "sculptent"
+    ],
+    "émerveiller": [
+     "émerveille"
+    ],
+    "illustrer": [
+     "illustrent"
+    ],
+    "illuminer": [
+     "illumine"
+    ]
+   }
   },
   "pack2": {
-   "texteA": "Maître Yoda montre à son Padawan un vieux récit sur les églises de France. Dès le douzième siècle, les artisans veulent construire un édifice plus haut et plus beau. D'abord, un maître d'œuvre dessine le plan de la cathédrale. Puis chaque artisan doit sculpter une colonne, un portail et chaque chapiteau. C'est un travail incroyable, car le moindre détail compte. Dans le style gothique, le mur principal s'ouvre pour laisser entrer la lumière. Un vitrail sert à illuminer l'intérieur avec chaque couleur du verre. Chaque morceau colorié crée un effet divin qui peut émerveiller le croyant. Les images servent aussi à illustrer les textes religieux pour un peuple illettré. Ce monument médiéval va devenir le cœur de la ville. Aujourd'hui encore, un journal peut permettre de mieux connaitre ces chantiers. Il est tard, et Yoda referme le livre.",
+   "texteA": "Aujourd'hui, notre classe visite une cathédrale gothique. Le guide nous fait le récit de cet édifice religieux, construit il y a plus de huit siècles. Dès l'entrée, le portail principal nous émerveille. Au Moyen Âge, chaque artisan sculpte un chapiteau ou une colonne avec patience. Ce travail médiéval est incroyable, car le moindre détail compte. À l'intérieur, la lumière traverse un immense vitrail. Chaque morceau de verre a sa couleur, et l'effet est très beau. Les vitraux illustrent la vie des saints, car beaucoup de croyants sont illettrés. Ils permettent de connaitre les histoires de la Bible. Le soleil illumine le mur et donne une impression divine. Un vieux journal raconte comment cette église a pu devenir célèbre dans toute la France. D'abord, je trouve la visite longue, mais je reste encore une heure. Il est tard quand nous partons.",
    "surveiller": [
-    "récit",
-    "siècle",
-    "édifice",
-    "cathédrale",
+    "siècles",
+    "Dès",
+    "émerveille",
+    "sculpte",
     "chapiteau",
-    "détail",
-    "gothique",
-    "vitrail",
+    "médiéval",
     "l'intérieur",
-    "émerveiller",
-    "illettré",
-    "aujourd'hui"
+    "vitraux illustrent",
+    "illettrés",
+    "permettent",
+    "illumine",
+    "divine"
    ],
    "texteB": "Les murs de l'église sont décorés de beaux vitraux. Les artisans font des travails très longs. Les détails des portaux sont sculptés avec soin. Ce sont des chantiers médiévaux incroyable. Les chapiteaus brillent à la lumière.",
    "erreursB": [
@@ -3219,7 +3236,27 @@ var PUBLIE = {
    "leurres": [
     "vitraux",
     "médiévaux"
-   ]
+   ],
+   "formes": {
+    "permettre": [
+     "permettent"
+    ],
+    "sculpter": [
+     "sculpte"
+    ],
+    "émerveiller": [
+     "émerveille"
+    ],
+    "illustrer": [
+     "illustrent"
+    ],
+    "illuminer": [
+     "illumine"
+    ],
+    "divin": [
+     "divine"
+    ]
+   }
   }
  },
  "archives": [
@@ -6628,8 +6665,8 @@ var JOURS = {
   3:{court:"Mer", nom:"Mercredi", etape:"Découverte : tous les mots", mission:"decouverte", slot:false},
   4:{court:"Jeu", nom:"Jeudi", etape:"Dictée de tous les mots", mission:"holocron", slot:false},
   5:{court:"Ven", nom:"Vendredi", etape:"Les mots les plus durs", mission:"holocron", slot:true},
-  6:{court:"Sam", nom:"Samedi", etape:"Dictée Star Wars n°1", mission:"sam", slot:true},
-  0:{court:"Dim", nom:"Dimanche", etape:"Dictée Star Wars n°2", mission:"dim", slot:true},
+  6:{court:"Sam", nom:"Samedi", etape:"Grande dictée n°1", mission:"sam", slot:true},
+  0:{court:"Dim", nom:"Dimanche", etape:"Grande dictée n°2", mission:"dim", slot:true},
   1:{court:"Lun", nom:"Lundi", etape:"Révision des mots durs", mission:"holocron", slot:false},
   2:{court:"Mar", nom:"Mardi", etape:"Dictée en classe", mission:null, slot:false}
 };
@@ -6918,7 +6955,7 @@ function vueAccueil(){
    Mer : la règle, puis TOUS les mots en choix piégés (la bonne écriture parmi 4 très proches)
    Jeu : dictée orale de TOUS les mots sur le cahier, relecture, puis maman vérifie le cahier
    Ven : les mots les plus durs en choix piégés + phrases pièges sur la règle
-   Sam / Dim : dictée Star Wars contenant TOUS les mots (avec papa/maman ou avec le Holocron), correction, chasse aux pièges
+   Sam / Dim : grande dictée sur le thème de la semaine contenant TOUS les mots (verbes conjugués) (avec papa/maman ou avec le Holocron), correction, chasse aux pièges
    Lun : les mots les plus durs en choix piégés, puis dictée sur le cahier de ceux qui résistent encore */
 var S=null;
 function it(t,d,extra){ var o={t:t,d:d}; if(extra) for(var k in extra) o[k]=extra[k]; return o; }
@@ -6978,8 +7015,8 @@ var TEXTES_INTRO={
   dictee:{3:"Voici la feuille de la maîtresse. D'abord la règle, puis tous les mots : pour chacun, trouve la bonne écriture. Attention, les pièges sont très proches !",
           4:"Prépare ton cahier et ton crayon. Je te dicte tous les mots de la semaine, un par un. Tu les écris bien lisiblement, tu te relis, puis tu donnes ton cahier à maman.",
           5:"Les mots les plus durs, avec des pièges encore plus malins. Ouvre bien les yeux !",
-          6:"La grande dictée Star Wars n°1 : elle contient tous les mots de la semaine. Ensuite, la chasse aux pièges.",
-          0:"La grande dictée Star Wars n°2 : elle contient tous les mots de la semaine. Ensuite, la chasse aux pièges.",
+          6:"La grande dictée n°1 : elle contient tous les mots de la semaine. Ensuite, la chasse aux pièges.",
+          0:"La grande dictée n°2 : elle contient tous les mots de la semaine. Ensuite, la chasse aux pièges.",
           1:"Dernière révision avant la dictée de demain : les mots les plus durs, puis tu écris sur ton cahier ceux qui résistent encore."},
   lecon:"D'abord l'essentiel, à lire à voix haute. Ensuite tu récites sans regarder, puis tu réponds aux questions pour vérifier que tu as retenu et compris.",
   anglais:"Listen to the word and tap the right picture. Then say it out loud, two times."
@@ -7325,10 +7362,10 @@ function deplierCahierLundi(){
   deplier(cahier(liste.concat(anciensMots(2))));
 }
 
-/* ---- Week-end : la grande dictée Star Wars ---- */
+/* ---- Week-end : la grande dictée (thème de la semaine) ---- */
 function vueChoixMode(x){
   var p=x.d;
-  carte('<p class="consigne">Ta grande dictée Star Wars : tous les mots de la semaine sont dedans.</p><h2>Avec qui fais-tu ta dictée ?</h2>'+
+  carte('<p class="consigne">Ta grande dictée : tous les mots de la semaine sont dedans.</p><h2>Avec qui fais-tu ta dictée ?</h2>'+
     '<div class="choix colonne"><button class="btn opt" data-m="holo">🔷 Avec le Holocron</button><button class="btn opt" data-m="parent">🧑 Avec papa ou maman</button></div>');
   parler("Avec qui fais-tu ta dictée ? Avec le Holocron, ou avec papa ou maman ?");
   document.querySelectorAll(".opt").forEach(function(b){
@@ -7377,6 +7414,7 @@ function vueCorrTexte(x){
     var faux=[].slice.call(document.querySelectorAll(".tok.sel")).map(function(b){ return segs[+b.dataset.i].t; });
     document.querySelectorAll(".tok").forEach(function(b){ b.disabled=true; });
     var listes={}; (D.contenu.mots||[]).forEach(function(m){ String(m.mot).split(",").forEach(function(f){ listes[norm(coeur(f)).replace(/^l'/,"")]=m; }); });
+    Object.keys(p.formes||{}).forEach(function(k){ var m=(D.contenu.mots||[]).find(function(x){ return x.mot===k; }); if(m) [].concat(p.formes[k]).forEach(function(fm){ listes[norm(fm).replace(/^[ldjmnst]'/,"")]=m; }); });
     faux.forEach(function(w){
       var m=listes[norm(w).replace(/^[ldjmnst]'/,"").replace(/[sx]$/,"")]||listes[norm(w).replace(/^[ldjmnst]'/,"")];
       if(m){ S.pieges.push({r:"mot",x:m.mot,e:"dictée : "+w}); S.resMots=S.resMots||[]; S.resMots.push({mot:m.mot, phrase:m.phrase, v:"faux", semaine:D.contenu.id}); }
@@ -7582,7 +7620,7 @@ function vueParents(){
   (D.lecons.length?'<p class="petit">Leçons en cours (3 passages espacés, une leçon par séance) :</p><ul class="petit">'+D.lecons.map(function(l){ var e=etatLecon(l.id), pp=prochainPassage(l); return '<li>'+esc(l.titre||l.matiere)+' : '+e.passages.length+'/'+NB_PASSAGES+' passages'+(pp?', prochain '+(pp<=D.today?'dès aujourd\'hui':'le '+dateFr(pp)):'')+(l.echeance?' (à savoir pour le '+dateFr(l.echeance)+')':'')+(e.rates&&e.rates.length?', '+e.rates.length+' question(s) à revoir':'')+'</li>'; }).join("")+'</ul>':'<p class="petit">Aucune leçon en cours.</p>')+
   '</section>'+
 
-  '<section><h3>Dictées du week-end (Star Wars)</h3>'+
+  '<section><h3>Grandes dictées du week-end</h3>'+
   (D.packs ? packHTML(D.packs.pack1,1)+packHTML(D.packs.pack2,2) : '<p class="petit">Pas encore préparées pour cette semaine : papa les demande à Claude après avoir envoyé la feuille.</p>')+
   '<label for="ratesPapier">Mots faux vus sur le cahier (dictée du jeudi, du week-end ou du lundi), un par ligne, écrits comme sur la feuille : ils seront ciblés vendredi et lundi.</label>'+
   '<textarea id="ratesPapier" rows="3">'+esc((ct.ratesPapier||[]).join("\n"))+'</textarea>'+
