@@ -189,6 +189,16 @@ th{font-family:"Chakra Petch",sans-serif}
 .petit{font-size:.95rem;color:var(--muted)}
 .btn.second{font-size:1rem;padding:.6rem 1rem}
 label.btn.photo{display:inline-block;cursor:pointer;text-align:center}
+.flash-q{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:clamp(1.8rem,7vw,2.6rem);margin:.4rem 0 1rem}
+.flash-q .verbe{font-size:.6em;color:var(--muted);font-weight:400}
+.saisie-num{font-family:"Chakra Petch",sans-serif;font-size:2rem;text-align:center;width:9ch;max-width:100%;padding:.3rem .5rem;border-radius:12px;border:2px solid var(--gold);background:transparent;color:inherit}
+.pave{display:grid;grid-template-columns:repeat(3,4.2rem);gap:.5rem;justify-content:center;margin:1rem auto}
+.btn.touche{font-size:1.5rem;padding:.6rem 0}
+strong.term{color:var(--gold-ink);text-decoration:underline}
+ol.papier{text-align:left;font-size:1.15rem;line-height:1.6}
+ol.papier.corrige .tok{font-size:1.1rem}
+.minuteur{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:1rem 0 .3rem}
+.minuteur div{height:100%;width:0;background:var(--gold);transition:width 1s linear}
 #etatDepot{min-height:1em}
 details summary{cursor:pointer;font-weight:700;margin:.6rem 0}
 .rangee{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
@@ -6659,6 +6669,16 @@ var PUBLIE = {
    "semaine": "2026-10-07"
   }
  ],
+ "profil": {
+  "semaine": "2026-11-30",
+  "cibles": [1, 7],
+  "consigne": "Quand tu écris tout seul, attention aux terminaisons avec « je » : je veux, je sais, je reviens, je serais. Tape seulement le verbe.",
+  "mots": [
+   {"mot": "mais", "phrase": "Je voulais sortir, mais il pleuvait."},
+   {"mot": "voilà", "phrase": "Voilà le chemin qui mène au village."},
+   {"mot": "laissez-moi", "phrase": "Laissez-moi passer, s'il vous plaît."}
+  ]
+ },
  "deck": null
 };
 
@@ -6773,6 +6793,9 @@ function charger(){
     D.lecons=toutes.filter(aDecouvrir);
     D.leconDuJour=D.lecons.slice().sort(function(a,b){ var ea=a.echeance||"9999", eb=b.echeance||"9999"; return ea<eb?-1:ea>eb?1:a._ordre-b._ordre; })[0]||null;
     return m ? Store.set("etat/cartes",D.cartes) : null;
+  }).then(function(){ return Store.get("etat/socle"); }).then(function(es){
+    var m2=migrerSocle(es); debloquerSocle();
+    return m2 ? sauverSocle() : null;
   }).then(function(){
     return Store.list("seances","date",">=",addDays(D.cycle,-2));
   }).then(function(ss){
@@ -6837,8 +6860,8 @@ function itemsLecon(L){
    État dans la tablette : etat/cartes = {v, c:{id:{b,due,n,ok,err,vu,cree}}, intro:{date:nb}, carnet:[mots importés], rates:[clés traitées], lecons:[ids découvertes ou migrées]} */
 var INTERVALLES=[1,2,4,8,16,32,64], ANCRAGE=91, NOUVELLES_PAR_JOUR=15;
 var BUDGET_CARTES={3:240,4:300,5:420,6:540,0:540,1:360,2:900}; /* secondes réservées aux cartes du jour, selon le jour */
-var COUT={intro:8, essentiel:60, recite:45, qcm:25, rcev:25, piege:20, regle:40, decouverte:120, dictMot:20, relecture:35, corrMot:12, maman:10, cahierDyn:280, choixMode:1800, ouverture:30};
-var PAPIER={rcev:1, decouverte:1, dictMot:1, relecture:1, corrMot:1, maman:1, cahierDyn:1, choixMode:1};
+var COUT={flash:8, conj:15, diag:70, intro:8, essentiel:60, recite:45, qcm:25, rcev:25, piege:20, regle:40, decouverte:120, dictMot:20, relecture:35, corrMot:12, maman:10, cahierDyn:280, choixMode:1800, ouverture:30};
+var PAPIER={papier:1, rcev:1, decouverte:1, dictMot:1, relecture:1, corrMot:1, maman:1, cahierDyn:1, choixMode:1};
 function idMot(m){ return "m:"+norm(m); }
 function idPiege(p){ return "p:"+norm(p.phrase); }
 function idQ(lid,q){ return "l:"+lid+":"+norm(q.q)+"|"+norm(q.reponse||q.r||""); } /* question + réponse : unique même si deux questions ont le même texte */
@@ -6858,6 +6881,8 @@ function construireRegistre(){
     (s.pieges||[]).forEach(function(p){ var id=idPiege(p); if(!reg[id]) qP.push(id); reg[id]={id:id, type:"piege", d:p, sem:s.id}; });
   });
   (PUBLIE.lecons||[]).forEach(function(L){ cartesLecon(L).forEach(function(c){ if(!reg[c.id]) qL.push(c.id); reg[c.id]=c; }); });
+  enregistrerSocle(reg);
+  ((PUBLIE.profil&&PUBLIE.profil.mots)||[]).forEach(function(m){ var id=idMot(m.mot); if(!reg[id]) reg[id]={id:id, type:"mot", d:{mot:m.mot, phrase:m.phrase||""}, sem:"profil"}; });
   (D.carnet||[]).concat(PUBLIE.carnet||[]).forEach(function(x){ if(!x.mot) return; var id=idMot(x.mot); if(!reg[id]){ reg[id]={id:id, type:"mot", d:{mot:x.mot, phrase:x.phrase||""}, sem:x.semaine||"avant"}; qM.push(id); } });
   /* ordre d'entrée des cartes nouvelles : entrelacé (2 mots, 1 phrase piège, 1 question de leçon…) */
   var file=[];
@@ -6897,7 +6922,7 @@ function migrerCartes(doc){
 /* Les mots et les phrases pièges de la feuille en cours sont travaillés par le cycle de la dictée : ils ne passent pas en plus dans les cartes du jour */
 function carteDuCycle(r){ return (r.type==="mot"||r.type==="piege") && r.sem===D.contenu.id && D.contenu.id===D.cycle; }
 function leconEnAttente(r){ if(r.type!=="lecon") return false; var L=(PUBLIE.lecons||[]).find(function(l){ return l.id===r.lid; }); return !!L && aDecouvrir(L); }
-function coutCarte(r){ return r.type==="mot"?COUT.rcev : r.type==="piege"?COUT.piege : r.kind==="recite"?COUT.recite : COUT.qcm; }
+function coutCarte(r){ if(r.type==="socle") return r.comp.charAt(0)==="v"?COUT.conj:COUT.flash; return r.type==="mot"?COUT.rcev : r.type==="piege"?COUT.piege : r.kind==="recite"?COUT.recite : COUT.qcm; }
 function cartesDues(budget,budgetNeuves){ /* budget : cartes dues (tout le temps libre) ; budgetNeuves : les nouvelles restent dans la part fixe */
   var c=D.cartes.c, ids=[], t=0;
   Object.keys(c).filter(function(id){ var r=D.reg[id]; return r && c[id].due<=D.today && !carteDuCycle(r); })
@@ -6913,6 +6938,7 @@ function cartesDues(budget,budgetNeuves){ /* budget : cartes dues (tout le temps
 }
 function itemCarte(id){
   var r=D.reg[id];
+  if(r.type==="socle") return itemSocle(id);
   if(r.type==="mot") return it("rcev",r.d,{cid:id});
   if(r.type==="piege") return it("piege",r.d,{cid:id});
   if(r.kind==="recite") return it("recite",r.d,{cid:id, titre:r.titre});
@@ -6921,13 +6947,17 @@ function itemCarte(id){
 /* Résultats d'une séance : [{id, ok}] → une seule mise à jour par carte (un échec dans la séance l'emporte) */
 function appliquerCartes(res){
   var agg={}, c=D.cartes.c;
-  res.forEach(function(x){ if(x.id) agg[x.id]=(agg[x.id]===undefined?true:agg[x.id]) && !!x.ok; });
+  res.forEach(function(x){ if(!x.id) return; var g=agg[x.id]||{ok:true, lent:false}; g.ok=g.ok && !!x.ok; g.lent=g.lent || !!x.lent; agg[x.id]=g; });
   Object.keys(agg).forEach(function(id){
-    var e=c[id], neuve=!e; if(neuve) e=c[id]=carteVide();
+    var e=c[id], neuve=!e, g=agg[id], r=D.reg[id]; if(neuve) e=c[id]=carteVide();
     e.n=(e.n||0)+1; e.vu=D.today;
-    if(!agg[id]){ e.err=(e.err||0)+1; e.b=0; e.due=addDays(D.today,1); return; }
+    if(!g.ok){ e.err=(e.err||0)+1; e.b=0; e.due=addDays(D.today,1); return; }
     e.ok=(e.ok||0)+1;
-    if(neuve){ e.b=1; e.due=addDays(D.today,INTERVALLES[1]); return; }
+    if(g.lent){ e.due=addDays(D.today,1); return; } /* juste mais trop lent (tables) : revient demain, sans monter */
+    if(neuve){
+      if(r && r.type==="socle" && D.socle && r.niv<niveau(r.comp)){ e.b=3; e.due=addDays(D.today,INTERVALLES[3]); return; } /* contrôle d'un niveau déjà acquis */
+      e.b=1; e.due=addDays(D.today,INTERVALLES[1]); return;
+    }
     if(e.due>D.today) return; /* revue avant l'heure (cycle de la semaine, révision libre) : pas de promotion */
     if(e.b>=INTERVALLES.length-1){ e.b=INTERVALLES.length-1; e.due=addDays(D.today,ANCRAGE); e.ancre=true; return; }
     e.b++; e.due=addDays(D.today,INTERVALLES[e.b]);
@@ -6959,6 +6989,310 @@ function anciensMots(n){
   var actuels={}; (D.contenu.mots||[]).forEach(function(m){ actuels[norm(m.mot)]=true; });
   return motsDifficiles().filter(function(x){ return !actuels[norm(x.mot)]; }).slice(0,n)
     .map(function(x){ return {mot:x.mot, phrase:x.phrase||"", ancien:true}; });
+}
+
+/* ================= SOCLE (v3, lot L3) : calcul et conjugaison =================
+   Compétences à 5 niveaux. Les faits (tables, compléments, doubles, ×10, formes conjuguées) sont des cartes
+   du planificateur espacé ; le calcul en ligne, les fractions et décimaux, les calculs posés et les problèmes
+   sont générés à chaque fois (suivis par compétence). Réponse TAPÉE sur la tablette (production, pas de choix),
+   ou écrite sur le cahier avec un modèle de correction. Test de placement pendant les 3 premières séances.
+   État dans la tablette : etat/socle = {v, niv:{comp:n}, diag:{groupes faits, resultats}, stats:{comp:[{n,ok}]}, intro:{date:n}} */
+var SOCLE_PAR_JOUR=12, SOCLE_ACQUIS_PAR_JOUR=4, SEUIL_LENT=5000;
+var SOCLE_BUDGET={3:240,4:150,5:360,6:420,0:420,1:300,2:600}; /* secondes réservées au socle selon le jour */
+var PROFIL_BUDGET=150;
+var COMPETENCES=[
+  {id:"c-add", nom:"Additions et soustractions (tables)", dom:"calcul", genre:"fait"},
+  {id:"c-mul", nom:"Tables de multiplication et divisions", dom:"calcul", genre:"fait"},
+  {id:"c-comp", nom:"Compléments à 10, 100, 1 000", dom:"calcul", genre:"fait"},
+  {id:"c-dbl", nom:"Doubles et moitiés", dom:"calcul", genre:"fait"},
+  {id:"c-x10", nom:"× et ÷ par 10, 100, 1 000", dom:"calcul", genre:"fait"},
+  {id:"c-ligne", nom:"Calcul en ligne", dom:"calcul", genre:"gen"},
+  {id:"c-dec", nom:"Fractions et décimaux", dom:"calcul", genre:"gen"},
+  {id:"c-pose", nom:"Opérations posées", dom:"calcul", genre:"papier"},
+  {id:"c-pb", nom:"Problèmes", dom:"calcul", genre:"papier"},
+  {id:"v-pres", nom:"Présent", dom:"langue", genre:"fait"},
+  {id:"v-fut", nom:"Futur", dom:"langue", genre:"fait"},
+  {id:"v-imp", nom:"Imparfait", dom:"langue", genre:"fait"},
+  {id:"v-pc", nom:"Passé composé", dom:"langue", genre:"fait"},
+  {id:"v-ps", nom:"Passé simple (il, ils)", dom:"langue", genre:"fait"},
+  {id:"v-cond", nom:"Conditionnel présent (CM2)", dom:"langue", genre:"fait"},
+  {id:"v-imper", nom:"Impératif présent (CM2)", dom:"langue", genre:"fait"}
+];
+var NIVEAUX=["Découvert","Apprenti","Solide","Expert","Maître"];
+var DIAG_GROUPES=[["c-add","c-mul","c-comp","c-dbl"],["c-x10","c-ligne","c-dec","v-pres","v-fut"],["v-imp","v-pc","v-ps","v-cond","v-imper"]];
+function comp(id){ return COMPETENCES.find(function(c){ return c.id===id; }); }
+
+/* ---------- Conjugaison ---------- */
+var PERS=["je","tu","il","nous","vous","ils"];
+var TERM={pres1:["e","es","e","ons","ez","ent"], pres2:["is","is","it","issons","issez","issent"], imp:["ais","ais","ait","ions","iez","aient"], fut:["ai","as","a","ons","ez","ont"]};
+var IRR={
+  "être":{pres:"suis es est sommes êtes sont", imp:"ét", fut:"ser", pp:"été", ps:"fut furent", imper:"sois soyons soyez"},
+  "avoir":{pres:"ai as a avons avez ont", imp:"av", fut:"aur", pp:"eu", ps:"eut eurent", imper:"aie ayons ayez"},
+  "aller":{pres:"vais vas va allons allez vont", imp:"all", fut:"ir", pp:"allé", ps:"alla allèrent", imper:"va allons allez"},
+  "faire":{pres:"fais fais fait faisons faites font", imp:"fais", fut:"fer", pp:"fait", ps:"fit firent", imper:"fais faisons faites"},
+  "dire":{pres:"dis dis dit disons dites disent", imp:"dis", fut:"dir", pp:"dit", ps:"dit dirent", imper:"dis disons dites"},
+  "venir":{pres:"viens viens vient venons venez viennent", imp:"ven", fut:"viendr", pp:"venu", ps:"vint vinrent", imper:"viens venons venez"},
+  "prendre":{pres:"prends prends prend prenons prenez prennent", imp:"pren", fut:"prendr", pp:"pris", ps:"prit prirent", imper:"prends prenons prenez"},
+  "voir":{pres:"vois vois voit voyons voyez voient", imp:"voy", fut:"verr", pp:"vu", ps:"vit virent", imper:"vois voyons voyez"},
+  "vouloir":{pres:"veux veux veut voulons voulez veulent", imp:"voul", fut:"voudr", pp:"voulu", ps:"voulut voulurent"},
+  "pouvoir":{pres:"peux peux peut pouvons pouvez peuvent", imp:"pouv", fut:"pourr", pp:"pu", ps:"put purent"},
+  "devoir":{pres:"dois dois doit devons devez doivent", imp:"dev", fut:"devr", pp:"dû", ps:"dut durent"},
+  "savoir":{pres:"sais sais sait savons savez savent", imp:"sav", fut:"saur", pp:"su", ps:"sut surent", imper:"sache sachons sachez"}
+};
+var AUX_ETRE={"aller":1,"venir":1,"arriver":1,"tomber":1,"rentrer":1};
+var GROUPE2={"finir":1,"choisir":1,"grandir":1,"réussir":1,"remplir":1,"obéir":1};
+var TEMPS={"v-pres":{nom:"présent", pers:[0,1,2,3,4,5]}, "v-fut":{nom:"futur", pers:[0,1,2,3,4,5]}, "v-imp":{nom:"imparfait", pers:[0,1,2,3,4,5]},
+  "v-pc":{nom:"passé composé", pers:[0,1,2,3,4,5]}, "v-ps":{nom:"passé simple", pers:[2,5]}, "v-cond":{nom:"conditionnel présent", pers:[0,1,2,3,4,5]}, "v-imper":{nom:"impératif présent", pers:[1,3,4]}};
+var VERBES_NIV={
+  "base":[["chanter","jouer","parler","regarder","donner","marcher"],["être","avoir","finir","choisir","grandir"],["aller","faire","dire","venir","prendre"],["voir","vouloir","pouvoir","devoir","savoir"],["manger","commencer","réussir","remplir","obéir"]],
+  "v-pc":[["chanter","jouer","parler","regarder","donner"],["finir","choisir","grandir","être","avoir"],["aller","venir","arriver","tomber","rentrer"],["faire","dire","prendre","voir","vouloir","pouvoir","devoir","savoir"],["manger","commencer","réussir","obéir"]],
+  "v-ps":[["chanter","jouer","parler","regarder","donner"],["être","avoir","finir","choisir"],["aller","faire","dire","venir","prendre"],["voir","vouloir","pouvoir","devoir","savoir"],["manger","commencer","grandir"]],
+  "v-imper":[["chanter","jouer","parler","regarder","marcher"],["finir","choisir","grandir"],["aller","faire","dire","venir","prendre"],["être","avoir","savoir","voir"],["manger","commencer","obéir"]]
+};
+function verbesDe(t,n){ return (VERBES_NIV[t]||VERBES_NIV.base)[n-1]||[]; }
+/* Forme conjuguée : {f:forme canonique, ok:[formes acceptées], rad, term, pron} */
+function conjuguer(inf,t,p){
+  var irr=IRR[inf], g2=!!GROUPE2[inf], r=inf.slice(0,-2), ger=/ger$/.test(inf), cer=/cer$/.test(inf);
+  var doux=function(rad,term){ if(/^[aoâ]/.test(term)){ if(ger) return rad+"e"; if(cer) return rad.slice(0,-1)+"ç"; } return rad; };
+  var rad="", term="", f;
+  if(t==="v-pres"){
+    if(irr){ f=irr.pres.split(" ")[p]; }
+    else if(g2){ rad=r; term=TERM.pres2[p]; }
+    else { rad=doux(r,TERM.pres1[p]); term=TERM.pres1[p]; }
+  } else if(t==="v-imp"){
+    if(irr){ rad=irr.imp; } else if(g2){ rad=r+"iss"; } else { rad=doux(r,TERM.imp[p]); }
+    term=TERM.imp[p];
+  } else if(t==="v-fut"||t==="v-cond"){
+    rad = irr ? irr.fut : inf; term=(t==="v-fut"?TERM.fut:TERM.imp)[p];
+  } else if(t==="v-ps"){
+    var i=(p===5)?1:0;
+    if(irr) f=irr.ps.split(" ")[i];
+    else if(g2){ rad=r; term=i?"irent":"it"; }
+    else { if(i){ rad=r; term="èrent"; } else { rad=doux(r,"a"); term="a"; } }
+  } else if(t==="v-imper"){
+    var k=[1,3,4].indexOf(p);
+    if(irr) f=(irr.imper||"").split(" ")[k];
+    else if(g2){ rad=r; term=["is","issons","issez"][k]; }
+    else { var tt=["e","ons","ez"][k]; rad=doux(r,tt); term=tt; }
+  } else if(t==="v-pc"){
+    var etre=!!AUX_ETRE[inf], aux=(etre?IRR["être"]:IRR["avoir"]).pres.split(" ")[p];
+    var pp = irr ? irr.pp : (g2 ? r+"i" : r+"é");
+    var ok=[];
+    if(etre){ var pl=p>=3; var base=pl?pp+"s":pp; f=aux+" "+base;
+      (p===4?[pp,pp+"e",pp+"s",pp+"es"]:pl?[pp+"s",pp+"es"]:(p===2?[pp]:[pp,pp+"e"])).forEach(function(x){ ok.push(aux+" "+x); }); }
+    else { f=aux+" "+pp; ok=[f]; }
+    return {f:f, ok:ok, aux:aux, pp:f.slice(aux.length+1), pron:pronom(p,f,t)};
+  }
+  if(!f) f=rad+term;
+  return {f:f, ok:[f], rad:rad||null, term:term||null, pron:pronom(p,f,t)};
+}
+function pronom(p,f,t){ if(t==="v-imper") return "("+PERS[p]+")"; if(p===0 && /^[aeiouéèêh]/i.test(f)) return "j'"; return PERS[p]; }
+/* terminaison mise en valeur (aide à la correction) */
+function avecTerm(c){
+  if(c.aux) return esc(c.aux)+' <strong class="term">'+esc(c.pp)+'</strong>';
+  if(c.term) return esc(c.rad)+'<strong class="term">'+esc(c.term)+'</strong>';
+  var m=c.f.match(/^(.*?)(issons|issez|issent|aient|ions|iez|ons|ez|ent|ont|ais|ait|ai|as|is|it|s|x|t|d|e|a)$/);
+  return m ? esc(m[1])+'<strong class="term">'+esc(m[2])+'</strong>' : esc(c.f);
+}
+
+/* ---------- Calcul ---------- */
+function nb(x){ return String(Math.round(x*1000)/1000).replace(".",","); }
+function faitsCalcul(id,n){
+  var out=[], vus={}, add=function(cid,q,rep){ if(vus[cid]) return; vus[cid]=1; out.push({id:cid, q:q, rep:[String(rep)]}); };
+  var k,a,b,t;
+  if(id==="c-add"){
+    if(n===1) for(a=1;a<=9;a++) for(b=a;b<=9;b++) if(a+b<=10) add("c:add:"+a+"+"+b, a+" + "+b, a+b);
+    if(n===2) for(a=2;a<=9;a++) for(b=a;b<=9;b++) if(a+b>10) add("c:add:"+a+"+"+b, a+" + "+b, a+b);
+    if(n===3) for(a=2;a<=10;a++) for(b=1;b<a;b++) add("c:sub:"+a+"-"+b, a+" − "+b, a-b);
+    if(n===4) for(a=11;a<=18;a++) for(b=2;b<=9;b++) if(a-b<10) add("c:sub:"+a+"-"+b, a+" − "+b, a-b);
+  } else if(id==="c-mul"){
+    var tables=[[2,5,10],[3,4],[6,7],[8,9]][n-1];
+    if(tables){ var anter={}; [[2,5,10],[3,4],[6,7],[8,9]].slice(0,n-1).forEach(function(l){ l.forEach(function(x){ anter[x]=1; }); });
+      tables.forEach(function(t){ for(k=1;k<=10;k++){ if(anter[k] && k!==t) continue; var x=Math.min(t,k), y=Math.max(t,k); add("c:mul:"+x+"x"+y, x+" × "+y, x*y); } }); }
+    if(n===5) for(t=2;t<=9;t++) for(k=2;k<=9;k++) add("c:div:"+(t*k)+"/"+t, (t*k)+" ÷ "+t, k);
+  } else if(id==="c-comp"){
+    var L=[[1,2,3,4,5,6,7,8,9],[10,20,30,40,50,60,70,80,90],[12,23,37,45,58,64,71,86,93,19,28,34],[100,200,300,400,500,600,700,800,900],[150,230,370,420,560,640,780,810,990,50]][n-1]||[];
+    var cible=[10,100,100,1000,1000][n-1];
+    L.forEach(function(x){ add("c:comp:"+x+"+"+cible, "Complément à "+cible+" : "+x+" + ? = "+cible, cible-x); });
+  } else if(id==="c-dbl"){
+    if(n===1) for(k=1;k<=10;k++) add("c:dbl:"+k, "Le double de "+k, 2*k);
+    if(n===2) for(k=2;k<=20;k+=2) add("c:mt:"+k, "La moitié de "+k, k/2);
+    if(n===3) [11,12,13,14,15,20,24,25,30,35,40,45,50].forEach(function(x){ add("c:dbl:"+x, "Le double de "+x, 2*x); });
+    if(n===4) [24,30,36,46,48,50,58,64,70,82,90,100].forEach(function(x){ add("c:mt:"+x, "La moitié de "+x, x/2); });
+    if(n===5){ [120,150,250,350,500].forEach(function(x){ add("c:dbl:"+x, "Le double de "+x, 2*x); }); [140,260,300,500,900].forEach(function(x){ add("c:mt:"+x, "La moitié de "+x, x/2); }); }
+  } else if(id==="c-x10"){
+    if(n===1) [3,7,12,25,40,56,80,99,104,230].forEach(function(x){ add("c:x10:"+x, x+" × 10", x*10); });
+    if(n===2) [4,9,15,23,60,70,108,250].forEach(function(x){ add("c:x100:"+x, x+" × 100", x*100); });
+    if(n===3) [30,70,120,250,400,560,800,1000,2300].forEach(function(x){ add("c:d10:"+x, x+" ÷ 10", x/10); });
+    if(n===4){ [3,8,12,45].forEach(function(x){ add("c:x1000:"+x, x+" × 1 000", x*1000); }); [300,700,1200,4500,9000].forEach(function(x){ add("c:d100:"+x, x+" ÷ 100", x/100); }); }
+    if(n===5){ [[2.5,10],[0.7,10],[3.4,10],[1.25,100],[0.5,100],[4.08,100]].forEach(function(z){ add("c:xdec:"+z[0]+"x"+z[1], nb(z[0])+" × "+z[1], nb(z[0]*z[1])); }); [[45,10],[7,10],[125,100]].forEach(function(z){ add("c:ddec:"+z[0]+"/"+z[1], z[0]+" ÷ "+z[1], nb(z[0]/z[1])); }); }
+  }
+  return out;
+}
+function faitsConj(t,n){
+  return verbesDe(t,n).reduce(function(acc,v){ TEMPS[t].pers.forEach(function(p){
+    var c=conjuguer(v,t,p); if(!c.f) return;
+    acc.push({id:"v:"+t+":"+v+":"+p, verbe:v, temps:t, p:p, q:v, c:c, rep:c.ok});
+  }); return acc; },[]);
+}
+function faits(id,n){ return id.charAt(0)==="v" ? faitsConj(id,n) : faitsCalcul(id,n); }
+/* calcul en ligne, fractions et décimaux : générés à chaque fois */
+function hasardEntre(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+function genereQ(id,n){
+  var a,b,q,r;
+  if(id==="c-ligne"){
+    if(n===1){ a=hasardEntre(21,89); b=hasardEntre(3,9); q=a+" + "+b; r=a+b; }
+    else if(n===2){ a=hasardEntre(23,68); b=hasardEntre(17,39); q=a+" + "+b; r=a+b; }
+    else if(n===3){ a=hasardEntre(52,96); b=hasardEntre(17,49); q=a+" − "+b; r=a-b; }
+    else if(n===4){ var z=[[25,4],[12,5],[15,3],[24,3],[13,4],[50,6],[11,9],[16,5]][hasardEntre(0,7)]; q=z[0]+" × "+z[1]; r=z[0]*z[1]; }
+    else { if(Math.random()<0.5){ a=hasardEntre(12,48)*5; b=hasardEntre(11,36)*5; q=a+" + "+b; r=a+b; } else { a=hasardEntre(30,60)*10; b=hasardEntre(105,290); q=a+" − "+b; r=a-b; } }
+    return {q:q, rep:[String(r)]};
+  }
+  if(id==="c-dec"){
+    if(n===1){ var f=[["La moitié",2],["Le quart",4],["Le tiers",3]][hasardEntre(0,2)]; b=f[1]*hasardEntre(2,9); return {q:f[0]+" de "+b, rep:[String(b/f[1])]}; }
+    if(n===2){ var g=[[3,4],[2,3],[3,5],[2,5],[3,10]][hasardEntre(0,4)]; b=g[1]*hasardEntre(2,6); return {q:g[0]+"/"+g[1]+" de "+b, rep:[String(b/g[1]*g[0])]}; }
+    if(n===3){ if(Math.random()<0.5){ a=hasardEntre(1,9); return {q:a+" dixièmes, en nombre décimal", rep:["0,"+a]}; } a=hasardEntre(11,99); return {q:"0,"+(a<10?"0":"")+a+" = combien de centièmes ?", rep:[String(a)]}; }
+    if(n===4){ var e=hasardEntre(1,9), x=hasardEntre(1,9), y=hasardEntre(10,99); var A=e+x/10, B=e+y/100; var gd=A>B?A:B; return {q:"Le plus grand : "+nb(A)+" ou "+nb(B)+" ?", rep:[nb(gd)]}; }
+    a=hasardEntre(1,9)+hasardEntre(1,9)/10; b=hasardEntre(1,5)+hasardEntre(5,95)/100; return {q:nb(a)+" + "+nb(b), rep:[nb(Math.round((a+b)*100)/100)]};
+  }
+  return null;
+}
+/* papier : opérations posées, problèmes (entrelacés), conjugaison écrite */
+function generePapier(id,n){
+  if(id==="c-pose"){
+    var ops=[], niveaux=[]; for(var i=1;i<=Math.max(1,n);i++) niveaux.push(i);
+    var choix=melange(niveaux).concat(melange(niveaux)).slice(0,3);
+    choix.forEach(function(k){
+      var a,b;
+      if(k===1){ a=hasardEntre(245,689); b=hasardEntre(158,297); ops.push({q:a+" + "+b, r:String(a+b)}); }
+      else if(k===2){ a=hasardEntre(512,904); b=hasardEntre(167,489); ops.push({q:a+" − "+b, r:String(a-b)}); }
+      else if(k===3){ a=hasardEntre(124,487); b=hasardEntre(3,9); ops.push({q:a+" × "+b, r:String(a*b)}); }
+      else if(k===4){ a=hasardEntre(123,456); b=hasardEntre(12,47); ops.push({q:a+" × "+b, r:String(a*b)}); }
+      else { b=hasardEntre(3,9); a=hasardEntre(30,120)*b+hasardEntre(0,b-1); ops.push({q:a+" ÷ "+b+" (quotient et reste)", r:"quotient "+Math.floor(a/b)+", reste "+(a%b)}); }
+    });
+    return {comp:id, titre:"Opérations posées", consigne:"Sur ton cahier, pose et calcule ces opérations.", items:ops, duree:Math.min(300,120+ops.length*50)};
+  }
+  if(id==="c-pb"){
+    var T1=[
+      function(){ var a=hasardEntre(23,68), b=hasardEntre(12,45); return {q:"Un fermier a "+a+" poules. Il en achète "+b+" de plus. Combien de poules a-t-il maintenant ?", r:(a+b)+" poules ("+a+" + "+b+" = "+(a+b)+")"}; },
+      function(){ var a=hasardEntre(120,250), b=hasardEntre(35,95); return {q:"La bibliothèque a "+a+" livres. Elle en prête "+b+". Combien de livres reste-t-il ?", r:(a-b)+" livres ("+a+" − "+b+" = "+(a-b)+")"}; },
+      function(){ var a=hasardEntre(6,12), b=hasardEntre(4,9); return {q:"Un paquet contient "+a+" biscuits. Combien de biscuits y a-t-il dans "+b+" paquets ?", r:(a*b)+" biscuits ("+a+" × "+b+" = "+(a*b)+")"}; },
+      function(){ var a=hasardEntre(4,9), b=hasardEntre(3,8); return {q:"On partage "+(a*b)+" billes entre "+b+" enfants. Combien de billes chaque enfant reçoit-il ?", r:a+" billes ("+(a*b)+" ÷ "+b+" = "+a+")"}; }
+    ];
+    var T2=[
+      function(){ var n=hasardEntre(3,6), p=hasardEntre(2,4), s=hasardEntre(1,3); return {q:"Tom achète "+n+" cahiers à "+p+" € chacun et un stylo à "+s+" €. Combien paie-t-il en tout ?", r:(n*p+s)+" € ("+n+" × "+p+" = "+(n*p)+", puis "+(n*p)+" + "+s+" = "+(n*p+s)+")"}; },
+      function(){ var a=hasardEntre(25,40), b=hasardEntre(5,12), c=hasardEntre(3,9); return {q:"Un car transporte "+a+" élèves. Au premier arrêt, "+b+" descendent et "+c+" montent. Combien d'élèves y a-t-il dans le car ?", r:(a-b+c)+" élèves ("+a+" − "+b+" = "+(a-b)+", puis "+(a-b)+" + "+c+" = "+(a-b+c)+")"}; },
+      function(){ var r=hasardEntre(4,8), n=hasardEntre(6,12), m=hasardEntre(5,15); return {q:"Un jardinier plante "+r+" rangées de "+n+" salades. Les lapins en mangent "+m+". Combien de salades reste-t-il ?", r:(r*n-m)+" salades ("+r+" × "+n+" = "+(r*n)+", puis "+(r*n)+" − "+m+" = "+(r*n-m)+")"}; },
+      function(){ var n=hasardEntre(2,4), p=hasardEntre(6,9), t=50; return {q:"Maman a "+t+" €. Elle achète "+n+" places de cinéma à "+p+" € chacune. Combien d'argent lui reste-t-il ?", r:(t-n*p)+" € ("+n+" × "+p+" = "+(n*p)+", puis "+t+" − "+(n*p)+" = "+(t-n*p)+")"}; }
+    ];
+    var pool=n>=3 ? melange(T2).slice(0,1).concat(melange(T1).slice(0,1)) : melange(T1).slice(0,2); /* entrelacés : jamais deux fois le même type */
+    return {comp:id, titre:"Problèmes", consigne:"Sur ton cahier : écris le calcul, puis une phrase réponse.", items:pool.map(function(f){ return f(); }), duree:n>=3?300:240};
+  }
+  if(id.charAt(0)==="v"){
+    var vs=[]; for(var j=1;j<=Math.max(1,n);j++) vs=vs.concat(verbesDe(id,j));
+    var v=vs[hasardEntre(0,vs.length-1)];
+    var lignes=TEMPS[id].pers.map(function(p){ var c=conjuguer(v,id,p); return {q:c.pron+" …", r:c.pron.replace(/^\((.*)\)$/,"")+(c.pron==="j'"?"":" ")+c.f, html:(c.pron.charAt(0)==="("?"":esc(c.pron)+(c.pron==="j'"?"":" "))+avecTerm(c)}; });
+    return {comp:id, titre:"Conjugaison écrite", consigne:"Sur ton cahier, conjugue « "+v+" » au "+TEMPS[id].nom+(id==="v-ps"?" (il, ils)":id==="v-imper"?" (tu, nous, vous)":", à toutes les personnes")+".", items:lignes, duree:180};
+  }
+  return null;
+}
+
+/* ---------- État, registre, niveaux ---------- */
+function etatSocle(){ return D.socle; }
+function niveau(id){ return (D.socle.niv||{})[id]||0; }
+function socleOuvert(){ return !!(D.socle && D.socle.diag && D.socle.diag.groupes>=DIAG_GROUPES.length); }
+function enregistrerSocle(reg){
+  COMPETENCES.forEach(function(c){ if(c.genre!=="fait") return;
+    for(var n=1;n<=5;n++) faits(c.id,n).forEach(function(f){ reg[f.id]={id:f.id, type:"socle", comp:c.id, niv:n, d:f}; });
+  });
+}
+function migrerSocle(doc){
+  var st=doc||{}, chg=!doc;
+  ["niv","stats","intro"].forEach(function(k){ if(!st[k]){ st[k]={}; chg=true; } });
+  if(!st.diag){ st.diag={groupes:0, res:{}}; chg=true; }
+  st.v=1; D.socle=st;
+  Object.keys(st.intro).forEach(function(j){ if(j<addDays(D.today,-14)){ delete st.intro[j]; chg=true; } });
+  return chg;
+}
+function sauverSocle(){ return Store.set("etat/socle",D.socle); }
+/* débloquer les temps d'anticipation (CM2) quand la base est solide */
+function debloquerSocle(){
+  var niv=D.socle.niv;
+  COMPETENCES.forEach(function(c){ if(!niv[c.id] && ["v-cond","v-imper","v-ps"].indexOf(c.id)<0 && socleOuvert()) niv[c.id]=1; });
+  if(!niv["v-cond"] && niveau("v-fut")>=3) niv["v-cond"]=1;
+  if(!niv["v-imper"] && niveau("v-pres")>=3) niv["v-imper"]=1;
+  if(!niv["v-ps"] && niveau("v-imp")>=2) niv["v-ps"]=1;
+}
+/* Progression : un niveau de faits est acquis quand toutes ses cartes sont entrées et 85 % sont en boîte ≥ 2 jours ;
+   pour le calcul généré et le papier : 85 % de réussite sur les 10 derniers essais → niveau suivant ; moins de 70 % → niveau précédent */
+function progresserSocle(){
+  var monte=[];
+  COMPETENCES.forEach(function(c){
+    var n=niveau(c.id); if(!n || n>=5) return;
+    if(c.genre==="fait"){
+      var fs=faits(c.id,n); if(!fs.length){ D.socle.niv[c.id]=n+1; monte.push(c.id); return; }
+      var ent=fs.filter(function(f){ return D.cartes.c[f.id]; }), bons=ent.filter(function(f){ return (D.cartes.c[f.id].b||0)>=1 && (D.cartes.c[f.id].ok||0)>=1; });
+      if(ent.length===fs.length && bons.length>=0.85*fs.length){ D.socle.niv[c.id]=n+1; monte.push(c.id); }
+    } else {
+      var h=(D.socle.stats[c.id]||[]).filter(function(x){ return x.n===n; }).slice(-10);
+      if(h.length>=10){ var t=h.filter(function(x){ return x.ok; }).length/h.length;
+        if(t>=0.85){ D.socle.niv[c.id]=n+1; monte.push(c.id); D.socle.stats[c.id]=[]; }
+        else if(t<0.7 && n>1){ D.socle.niv[c.id]=n-1; D.socle.stats[c.id]=[]; } }
+    }
+  });
+  return monte;
+}
+function noterStat(compId,niv,ok){ var s=D.socle.stats[compId]=(D.socle.stats[compId]||[]); s.push({n:niv, ok:!!ok}); if(s.length>40) s.splice(0,s.length-40); }
+/* Cartes nouvelles du socle : faits du niveau en cours (entrelacés entre compétences), plus quelques contrôles de niveaux déjà acquis */
+function socleNeuves(max){
+  var c=D.cartes.c, deja=D.socle.intro[D.today]||0, place=Math.min(max, SOCLE_PAR_JOUR-deja); if(place<=0) return [];
+  var files=COMPETENCES.filter(function(x){ return x.genre==="fait" && niveau(x.id)>0; }).map(function(x){
+    return faits(x.id,niveau(x.id)).filter(function(f){ return !c[f.id]; }).map(function(f){ return f.id; });
+  }).filter(function(l){ return l.length; }).map(melange);
+  var out=[];
+  while(out.length<place && files.some(function(l){ return l.length; })) files.forEach(function(l){ if(l.length && out.length<place) out.push(l.shift()); });
+  /* contrôles d'acquis : faits des niveaux inférieurs jamais vus (réussis → directement en boîte 8 jours) */
+  var acq=[]; COMPETENCES.forEach(function(x){ if(x.genre!=="fait") return; for(var n=1;n<niveau(x.id);n++) faits(x.id,n).forEach(function(f){ if(!c[f.id]) acq.push(f.id); }); });
+  return out.concat(melange(acq).slice(0,SOCLE_ACQUIS_PAR_JOUR));
+}
+function itemSocle(id){
+  var r=D.reg[id], f=r.d;
+  if(r.comp.charAt(0)==="v") return it("conj",f,{cid:id, comp:r.comp, niv:r.niv});
+  return it("flash",f,{cid:id, comp:r.comp, niv:r.niv});
+}
+/* Blocs de la séance */
+function blocSocle(budget,jour){
+  if(!D.socle || !socleOuvert()) return null;
+  var items=[], t=0;
+  /* 1 exercice sur papier, en tournant : opérations posées, problèmes, conjugaison écrite */
+  var tour=["c-pose","c-pb","conj"][(Math.floor(parseIso(D.today).getTime()/864e5))%3], pid=tour;
+  if(tour==="conj"){ var vt=COMPETENCES.filter(function(x){ return x.dom==="langue" && niveau(x.id)>0; }); pid=vt.length?vt[hasardEntre(0,vt.length-1)].id:"v-pres"; }
+  var pap=generePapier(pid,Math.max(1,niveau(pid)||1));
+  if(pap && budget>=pap.duree+60){ items.push(it("papier",pap,{comp:pid, niv:Math.max(1,niveau(pid)||1)})); t+=pap.duree+30; }
+  /* sur la tablette : faits nouveaux + calcul en ligne et décimaux, entrelacés */
+  var tab=[];
+  socleNeuves(SOCLE_PAR_JOUR).forEach(function(id){ var x=itemSocle(id); if(t+coutCarte(D.reg[id])<=budget){ tab.push(x); t+=coutCarte(D.reg[id]); } });
+  ["c-ligne","c-dec"].forEach(function(g){ var n=niveau(g); if(!n) return; for(var k=0;k<3 && t+12<=budget;k++){ var q=genereQ(g,n); tab.push(it("flash",q,{comp:g, niv:n, gen:true})); t+=12; } });
+  items=items.concat(melange(tab));
+  return items.length ? {cle:"socle", nom:"Mon socle : calcul et conjugaison", texte:"D'abord sur ton cahier, puis sur la tablette : tu tapes ta réponse. Vite et juste !", items:items} : null;
+}
+function blocDiagnostic(){
+  if(!D.socle || socleOuvert()) return null;
+  var g=DIAG_GROUPES[D.socle.diag.groupes]; if(!g) return null;
+  return {cle:"diag", nom:"Test de placement ("+(D.socle.diag.groupes+1)+" sur "+DIAG_GROUPES.length+")", texte:"Je cherche ce que tu sais déjà, pour ne pas te faire refaire ce que tu maîtrises. Les questions deviennent de plus en plus difficiles : c'est normal de bloquer à un moment. Tape ta réponse.", items:g.map(function(cid){ return it("diag",null,{comp:cid}); }), groupe:D.socle.diag.groupes};
+}
+/* Bloc ciblé du profil d'erreurs : PUBLIE.profil = {semaine, cibles:[n° de catégories], mots:[{mot, phrase}]} */
+function blocProfil(budget){
+  var P=PUBLIE.profil; if(!P || !(P.cibles||[]).length || !D.socle) return null;
+  var items=[], t=0, c=D.cartes.c;
+  if(P.cibles.indexOf(1)>=0 || P.cibles.indexOf(2)>=0){
+    var temps = P.cibles.indexOf(2)>=0 ? ["v-fut","v-cond","v-imp","v-pc"] : ["v-pres","v-fut","v-imp","v-cond"];
+    var pool=[]; temps.forEach(function(tp){ for(var n=1;n<=Math.max(2,Math.min(4,niveau(tp)||2));n++) faitsConj(tp,n).forEach(function(f){ if(P.cibles.indexOf(1)<0 || f.p<=2) pool.push(f.id); }); });
+    melange(pool).slice(0,6).forEach(function(id){ if(D.reg[id] && t+15<=budget){ items.push(itemSocle(id)); t+=15; } });
+  }
+  if(P.cibles.indexOf(7)>=0) (P.mots||[]).forEach(function(m){ if(t+COUT.rcev<=budget){ items.push(it("rcev",{mot:m.mot, phrase:m.phrase||""},{cid:idMot(m.mot)})); t+=COUT.rcev; } });
+  if(!items.length) return null;
+  return {cle:"profil", nom:"Mon entraînement ciblé", texte:P.consigne||"Les pièges que tu rencontres quand tu écris tout seul. On les travaille un peu chaque jour.", items:melange(items)};
 }
 
 /* ================= TABLEAU DU CONTRAT ================= */
@@ -7080,8 +7414,9 @@ function piegesRegle(n){
 }
 function packDuJour(jour){ return D.packs ? D.packs[jour===6?"pack1":"pack2"] : null; }
 function dureeDuJour(jour){ return (jour===6||jour===0)?DUREE_WEEKEND:DUREE_MIN; }
-function estimer(items){ return items.reduce(function(t,x){ return t+(COUT[x.t]||25); },0); }
-function papier(items){ return items.reduce(function(t,x){ return t+(PAPIER[x.t]?(COUT[x.t]||25):0); },0); }
+function coutItem(x){ return x.t==="papier" ? x.d.duree+40 : (COUT[x.t]||25); }
+function estimer(items){ return items.reduce(function(t,x){ return t+coutItem(x); },0); }
+function papier(items){ return items.reduce(function(t,x){ return t+(PAPIER[x.t]?coutItem(x):0); },0); }
 function composer(jour){
   var blocs=[], mots=D.contenu.mots||[], limite=dureeDuJour(jour)*60;
   /* 2. le cycle de la dictée */
@@ -7100,13 +7435,24 @@ function composer(jour){
      Elles ont au moins leur part fixe (BUDGET_CARTES) et prennent tout le temps que le cycle laisse libre. */
   var occupe=blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0);
   var L=D.leconDuJour, li=L?itemsLecon(L):null, coutL=li?estimer(li)+COUT.intro:0;
-  var part=BUDGET_CARTES[jour]||300, libre=limite-occupe-coutL-90, du=cartesDues(Math.max(part,libre), Math.max(part,libre*0.5));
+  /* socle (ou test de placement) et entraînement ciblé du profil d'erreurs : leur temps est réservé */
+  var bDiag=blocDiagnostic(), bProfil=blocProfil(PROFIL_BUDGET), bSocle=bDiag?null:blocSocle(SOCLE_BUDGET[jour]||300,jour);
+  var reserve=[bDiag,bProfil,bSocle].reduce(function(t,b){ return t+(b?estimer(b.items)+COUT.intro:0); },0);
+  var part=BUDGET_CARTES[jour]||300, libre=limite-occupe-coutL-reserve-90, du=cartesDues(Math.max(part,libre), Math.max(part,libre*0.5));
   if(du.ids.length+du.neuves.length) blocs.unshift({cle:"cartes", nom:"Mes cartes du jour", texte:"Ce que tu dois revoir aujourd'hui pour ne jamais l'oublier. Les mots s'écrivent sur ton cahier.", items:melange(du.ids.concat(du.neuves)).map(itemCarte)});
   /* 4. la leçon nouvelle, si le temps le permet (sinon elle attend la séance suivante) */
   if(L){
     var deja=blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0);
     if(!blocs.length || deja+coutL<=limite) blocs.push({cle:"lecon", nom:"La leçon : "+(L.titre||L.matiere||"du jour"), items:li, lecon:L._id});
   }
+  [bProfil,bDiag,bSocle].forEach(function(b){ if(b) blocs.push(b); });
+  /* si tout ne tient pas dans la durée : on raccourcit d'abord le socle, puis l'entraînement ciblé, puis on reporte la leçon */
+  var total=function(){ return blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0); };
+  ["socle","profil","diag"].forEach(function(cle){ var b=blocs.find(function(x){ return x.cle===cle; }); if(!b) return;
+    while(total()>limite && b.items.length>1) b.items.pop();
+    if(total()>limite && cle!=="diag") blocs.splice(blocs.indexOf(b),1); });
+  var bl=blocs.find(function(x){ return x.cle==="lecon"; }); if(bl && total()>limite && blocs.length>1) blocs.splice(blocs.indexOf(bl),1);
+  var bc=blocs.find(function(x){ return x.cle==="cartes"; }); if(bc) while(total()>limite && bc.items.length>1) bc.items.pop(); /* en dernier recours : moins de cartes (elles restent dues demain) */
   if(ANGLAIS_ACTIF) blocs.push({cle:"anglais", nom:"English ear", items:tirer(D.deck,NB_ANGLAIS[jour]||4).map(function(d){return it("en",d);})});
   var items=[];
   blocs.forEach(function(b,i){ items.push({t:"intro",bloc:b,num:i+1,total:blocs.length}); b.items.forEach(function(x){ x.bloc=b; x.num=i+1; x.total=blocs.length; items.push(x); }); });
@@ -7179,7 +7525,9 @@ function demarrer(active){
     /* les cartes nouvelles de la séance entrent dans le planificateur (dues dès aujourd'hui) */
     comp.neuves.forEach(function(id2){ if(!D.cartes.c[id2]) D.cartes.c[id2]=carteVide(); });
     D.cartes.intro[D.today]=(D.cartes.intro[D.today]||0)+comp.neuves.length;
-    p=sauverCartes().then(function(){ return Store.set("seances/"+id,doc); }).then(function(){
+    var nsocle=comp.items.filter(function(x){ return x.cid && D.reg[x.cid] && D.reg[x.cid].type==="socle" && !D.cartes.c[x.cid]; }).length;
+    if(D.socle){ D.socle.intro[D.today]=(D.socle.intro[D.today]||0)+nsocle; }
+    p=sauverCartes().then(sauverSocle).then(function(){ return Store.set("seances/"+id,doc); }).then(function(){
       doc._id=id; D.seances.push(doc);
       if(D.deblocage===D.today){ D.deblocage=null; return Store.set("etat/deblocage",{date:null}); }
     });
@@ -7202,10 +7550,10 @@ function afficher(){
   brancherGuide();
   var pr=$("#prec"); if(pr) pr.onclick=reculer;
   /* carte déjà faite (on est revenu en arrière) : ce qu'il y refait ne compte pas une 2e fois */
-  S.fait=S.fait||{}; S.t0=Date.now();
-  S.snap = S.fait[S.i] ? {pieges:S.pieges.length, resMots:(S.resMots||[]).length, lecOk:S.lecOk.length, lecRates:S.lecRates.length, orthRates:(S.orthRates||[]).length, res:S.res.length, points:S.points} : null;
+  S.fait=S.fait||{}; S.t0=Date.now(); S.attendu=null; S.socleStats=S.socleStats||[]; S.diag=S.diag||{}; S.diagDetail=S.diagDetail||[];
+  S.snap = S.fait[S.i] ? {pieges:S.pieges.length, resMots:(S.resMots||[]).length, lecOk:S.lecOk.length, lecRates:S.lecRates.length, orthRates:(S.orthRates||[]).length, res:S.res.length, socleStats:S.socleStats.length, points:S.points} : null;
   ({intro:vueIntro, decouverte:vueDecouverte, piege:vuePiege, dictMot:vueDictMot, relecture:vueRelecture, corrMot:vueCorrMot,
-    regle:vueRegle, rcev:vueRcev, maman:vueMaman, choixMode:vueChoixMode, dictPhrase:vueDictPhrase, remise:vueRemise, dictParent:vueDictParent, corrTexte:vueCorrTexte, rendre:vueRendre, chasse:vueChasse, en:vueEn, essentiel:vueEssentiel, recite:vueRecite, qcm:vueQcm, ouverture:vueOuverture})[x.t](x);
+    regle:vueRegle, rcev:vueRcev, maman:vueMaman, choixMode:vueChoixMode, dictPhrase:vueDictPhrase, remise:vueRemise, dictParent:vueDictParent, corrTexte:vueCorrTexte, rendre:vueRendre, chasse:vueChasse, flash:vueFlash, conj:vueConj, papier:vuePapier, diag:vueDiag, en:vueEn, essentiel:vueEssentiel, recite:vueRecite, qcm:vueQcm, ouverture:vueOuverture})[x.t](x);
 }
 function carte(h){ $("#carte").innerHTML=h; }
 function retour(h,c){ var r=$("#retour"); r.className="retour "+(c||""); r.innerHTML=h; }
@@ -7231,7 +7579,7 @@ function suivant(label){
 function annulerDoublon(){
   var n=S.snap; if(!n) return;
   S.pieges.length=n.pieges; if(S.resMots) S.resMots.length=n.resMots; S.lecOk.length=n.lecOk; S.lecRates.length=n.lecRates;
-  if(S.orthRates) S.orthRates.length=n.orthRates; S.res.length=n.res; S.points=n.points; S.snap=null;
+  if(S.orthRates) S.orthRates.length=n.orthRates; S.res.length=n.res; S.socleStats.length=n.socleStats; S.points=n.points; S.snap=null;
 }
 function reculer(){
   if(!S || S.i<=0) return;
@@ -7584,6 +7932,126 @@ function vueChasse(x){
   };
 }
 
+/* ---- Socle : écrans de réponse tapée (calcul flash, conjugaison), papier minuté, test de placement ---- */
+function normRep(s){ return String(s||"").toLowerCase().replace(/[’`´]/g,"'").replace(/\./g,",").replace(/\s+/g," ").trim()
+  .replace(/^(je |j'|j' |tu |il |elle |on |nous |vous |ils |elles )/,"").trim(); }
+function estJuste(rep,v){ v=normRep(v); return rep.some(function(r){ return normRep(r)===v; }); }
+function clavierNum(){ return '<div class="pave">'+["7","8","9","4","5","6","1","2","3",",","0","⌫"].map(function(k){ return '<button class="btn touche" data-k="'+k+'" aria-label="'+(k==="⌫"?"Effacer":k)+'">'+k+'</button>'; }).join("")+'</div>'; }
+function brancherPave(){
+  document.querySelectorAll(".touche").forEach(function(b){ b.onclick=function(){ var r=$("#rep"); if(!r) return; r.value = b.dataset.k==="⌫" ? r.value.slice(0,-1) : (r.value+b.dataset.k).slice(0,12); }; });
+}
+function champ(num){ return num ? '<input id="rep" class="saisie-num" readonly inputmode="none" autocomplete="off" aria-label="Ta réponse">'+clavierNum()
+  : '<input id="rep" class="saisie" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Ta réponse">'; }
+/* Une question à réponse tapée : bon → suite immédiate ; faux → correction affichée, il la recopie, et la carte revient plus loin */
+function questionTapee(x,o){
+  /* o = {entete, question, num, rep:[…], correction:html, fini(ok,ms)} */
+  carte(o.entete+'<p class="flash-q">'+o.question+'</p>'+champ(o.num)+'<button class="btn principal" id="valider">'+(o.num?'OK':'Valider')+'</button><div class="retour" id="retour" aria-live="polite"></div>');
+  if(o.num) brancherPave();
+  S.attendu=o.rep;
+  var r=$("#rep"), t0=Date.now(), recopie=false;
+  r.dataset.etape="reponse";
+  if(!o.num) r.focus();
+  var valider=function(){
+    var v=r.value; if(!normRep(v)) return;
+    if(recopie){ if(estJuste(o.rep,v)){ o.fini(false,null,true); } else { r.value=""; retour('Recopie exactement : '+o.correction,"warn"); } return; }
+    var ms=Date.now()-t0, ok=estJuste(o.rep,v);
+    if(ok){ o.fini(true,ms); return; }
+    recopie=true; r.dataset.etape="recopie"; r.value="";
+    retour('La bonne réponse : '+o.correction+'<br>Tape-la pour la retenir.',"warn");
+    parler("Regarde bien la bonne réponse, et tape-la.");
+    o.fini(false,ms);
+  };
+  $("#valider").onclick=valider;
+  r.addEventListener("keydown",function(e){ if(e.key==="Enter") valider(); });
+}
+function noterSocle(x,ok,ms){
+  if(x.cid){ var calcVite=/^c-(add|mul)$/.test(x.comp||""); S.res.push({id:x.cid, ok:!!ok, ms:ms, lent:!!(ok && calcVite && ms>SEUIL_LENT)}); }
+  if(x.gen) S.socleStats.push({comp:x.comp, niv:x.niv, ok:!!ok});
+}
+function vueFlash(x){
+  var d=x.d;
+  questionTapee(x,{entete:'<p class="consigne">'+(x.gen?'Calcule de tête, puis tape ta réponse.':'Le plus vite possible, sans te tromper.')+'</p>',
+    question:esc(d.q)+(/[?]/.test(d.q)?'':' = ?'), num:true, rep:d.rep, correction:'<strong class="mot-juste">'+esc(d.q.replace(/ ?\?.*$/,""))+(/[?]/.test(d.q)?' → ':' = ')+esc(d.rep[0])+'</strong>',
+    fini:function(ok,ms,recopie){
+      if(recopie){ avancer(); return; }
+      noterSocle(x,ok,ms);
+      if(ok){ gagner(1); avancer(); } else { reinjecter(x); S.pieges.push({r:"calcul",x:d.q+" = "+d.rep[0]}); }
+    }});
+}
+function vueConj(x){
+  var f=x.d, c=f.c, T=TEMPS[f.temps];
+  questionTapee(x,{entete:'<p class="consigne">Conjugue au <strong>'+esc(T.nom)+'</strong>. Tape seulement le verbe.</p>',
+    question:esc(c.pron)+' <span class="verbe">('+esc(f.verbe)+')</span> …', num:false, rep:c.ok, correction:'<span class="mot-juste">'+(c.pron.charAt(0)==="("?"":esc(c.pron)+(c.pron==="j'"?"":" "))+avecTerm(c)+'</span>',
+    fini:function(ok,ms,recopie){
+      if(recopie){ avancer(); return; }
+      noterSocle(x,ok,ms);
+      if(ok){ gagner(2); parler("Bravo !"); avancer(); } else { reinjecter(x); S.pieges.push({r:"conjugaison",x:c.pron+" "+c.f+" ("+f.verbe+", "+T.nom+")"}); }
+    }});
+}
+function bip(){ try{ var A=window.AudioContext||window.webkitAudioContext; if(!A) return; var a=new A(), o=a.createOscillator(), g=a.createGain(); o.type="sine"; o.frequency.value=660; g.gain.value=0.08; o.connect(g); g.connect(a.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.9); o.stop(a.currentTime+0.9); }catch(e){} }
+/* Exercice sur le cahier, minuté (son doux à la fin), puis correction avec le modèle */
+function vuePapier(x){
+  var p=x.d, duree=p.duree, mini=Math.round(duree*0.4);
+  carte('<p class="consigne">✍️ Sur ton cahier · '+esc(p.titre)+'</p><p>'+esc(p.consigne)+'</p>'+
+    '<ol class="papier">'+p.items.map(function(i){ return '<li>'+esc(i.q)+'</li>'; }).join("")+'</ol>'+
+    '<div class="minuteur" aria-hidden="true"><div id="barreMin"></div></div><p class="note" id="resteMin">'+fmt(duree*1000)+'</p>'+
+    '<button class="btn principal" id="verif" disabled>Prends ton temps…</button>');
+  parler(p.consigne);
+  var b=$("#verif"), ecoule=0;
+  var tm=setInterval(function(){
+    if(!document.body.contains(b)){ clearInterval(tm); return; }
+    ecoule++; var bm=$("#barreMin"); if(bm) bm.style.width=Math.min(100,ecoule*100/duree)+"%";
+    var rm=$("#resteMin"); if(rm) rm.textContent = ecoule<duree ? fmt((duree-ecoule)*1000) : "Temps écoulé : on corrige.";
+    if(ecoule>=mini && b.disabled){ b.disabled=false; b.textContent="J'ai fini, je corrige"; }
+    if(ecoule>=duree){ clearInterval(tm); bip(); parler("Temps écoulé. On corrige."); }
+  },1000);
+  b.onclick=function(){
+    clearInterval(tm);
+    carte('<p class="consigne">Corrige avec le modèle, ligne par ligne. <strong>Touche chaque réponse que tu as ratée</strong>, puis corrige-la sur ton cahier.</p>'+
+      '<ol class="papier corrige">'+p.items.map(function(i,k){ return '<li><span class="petit">'+esc(i.q)+'</span><br><button class="tok" data-i="'+k+'" aria-pressed="false">'+(i.html||esc(i.r))+'</button></li>'; }).join("")+'</ol>'+
+      '<button class="btn principal" id="verif">J\'ai corrigé</button><div class="retour" id="retour" aria-live="polite"></div>');
+    brancherTokens();
+    $("#verif").onclick=function(){
+      var rates={}; document.querySelectorAll(".tok.sel").forEach(function(t){ rates[t.dataset.i]=true; });
+      document.querySelectorAll(".tok").forEach(function(t){ t.disabled=true; });
+      var bons=0; p.items.forEach(function(i,k){ var ok=!rates[k]; if(ok) bons++; else S.pieges.push({r:"papier",x:i.q+" → "+i.r}); S.socleStats.push({comp:x.comp, niv:x.niv, ok:ok}); });
+      S.cahier=true; gagner(bons);
+      retour(bons===p.items.length?"Tout juste ! +"+bons:bons+" sur "+p.items.length+". Corrige proprement sur ton cahier ce qui était faux. +"+bons, bons===p.items.length?"bon":"warn");
+      suivant();
+    };
+  };
+}
+/* Test de placement : 2 questions par niveau ; les deux justes → niveau suivant ; une erreur → on s'arrête là */
+function questionDiag(cid,n){
+  var C=comp(cid);
+  if(C.genre==="gen") return {q:genereQ(cid,n), conj:false};
+  var fs=faits(cid,n);
+  if(!fs.length){ var tous=[]; for(var k=1;k<n;k++) tous=tous.concat(faits(cid,k)); fs=tous; } /* niveau 5 sans faits nouveaux : rapidité sur l'ensemble */
+  var f=fs[hasardEntre(0,fs.length-1)];
+  return {q:f, conj:cid.charAt(0)==="v", rapide:!faits(cid,n).length};
+}
+function vueDiag(x){
+  var cid=x.comp, C=comp(cid);
+  x.etat=x.etat||{n:1,k:0,acquis:0,fini:false};
+  var e=x.etat;
+  if(e.fini){
+    S.diag[cid]=e.acquis;
+    carte('<p class="consigne">Test de placement · '+esc(C.nom)+'</p><h2>'+(e.acquis?'Niveau « '+NIVEAUX[Math.min(4,e.acquis-1)]+' » déjà acquis !':'On commence au début : c\'est parfait pour apprendre.')+'</h2>');
+    suivant(); return;
+  }
+  var Q=questionDiag(cid,e.n), entete='<p class="consigne">Test de placement · '+esc(C.nom)+' · niveau '+e.n+'</p>';
+  var fin=function(ok,ms,recopie){
+    if(recopie){ return; }
+    if(ok && Q.rapide && ms>3000) ok=false; /* niveau « Maître » des tables : en moins de 3 secondes */
+    if(!ok){ e.fini=true; S.diagDetail.push({comp:cid, n:e.n, ok:false}); vueDiag(x); return; }
+    S.diagDetail.push({comp:cid, n:e.n, ok:true}); e.k++;
+    if(e.k>=2){ e.acquis=e.n; e.n++; e.k=0; if(e.n>5){ e.fini=true; } }
+    vueDiag(x);
+  };
+  if(Q.conj){ var c=Q.q.c; questionTapee(x,{entete:entete+'<p class="petit">Au <strong>'+esc(TEMPS[cid].nom)+'</strong>. Tape seulement le verbe.</p>', question:esc(c.pron)+' <span class="verbe">('+esc(Q.q.verbe)+')</span> …', num:false, rep:c.ok, correction:esc(c.f), fini:fin}); }
+  else questionTapee(x,{entete:entete, question:esc(Q.q.q)+(/[?]/.test(Q.q.q)?'':' = ?'), num:true, rep:Q.q.rep, correction:esc(Q.q.rep[0]), fini:fin});
+}
+
 /* ================= RÉVISIONS (à la demande) =================
    Bouton « Révisions » de l'accueil : on choisit les leçons, les mots des dictées et/ou le carnet,
    puis la durée. Ne compte pas comme séance du jour, ne fait pas avancer les passages des leçons ;
@@ -7693,6 +8161,21 @@ function fin(tempsEcoule){
       if(D.cartes.lecons.indexOf(Ld.id)<0) D.cartes.lecons.push(Ld.id); }
   }
   p=p.then(sauverCartes);
+  /* socle : essais générés et papier, résultats du test de placement, niveaux gagnés */
+  var monte=[];
+  if(D.socle){
+    (s.socleStats||[]).forEach(function(x){ noterStat(x.comp,x.niv,x.ok); });
+    Object.keys(s.diag||{}).forEach(function(cid){
+      var a=s.diag[cid]; D.socle.diag.res[cid]=a;
+      var antic=["v-cond","v-imper","v-ps"].indexOf(cid)>=0;
+      D.socle.niv[cid]= (antic && !a) ? 0 : Math.min(5,a+1);
+    });
+    var g=DIAG_GROUPES[D.socle.diag.groupes];
+    if(g && g.every(function(cid){ return D.socle.diag.res[cid]!==undefined; })){ D.socle.diag.groupes++; if(D.socle.diag.groupes>=DIAG_GROUPES.length) D.socle.diag.date=D.today; }
+    monte=progresserSocle(); debloquerSocle();
+    p=p.then(sauverSocle);
+  }
+  doc.monte=monte; doc.diag=s.diag||{};
   doc.cahier=!!s.cahier;
   var jf=dowOf(D.today);
   if(s.missions.dictee && (jf===6||jf===0)){ /* grande dictée faite : la mission du week-end est cochée (les parents peuvent la décocher) */
@@ -7710,7 +8193,9 @@ function vueBilan(doc,tempsEcoule,erreur){
   var liste = doc.pieges.length
     ? '<p>Tes pièges du jour, à montrer à maman :</p><ul class="pieges">'+doc.pieges.map(function(p){ return '<li>'+esc(p.x)+(p.rattrape?' (rattrapé tout seul)':'')+'</li>'; }).join("")+'</ul>'
     : '<p>Aucun piège raté aujourd\'hui. Chapeau.</p>';
-  app.innerHTML='<section class="bilan">'+cube()+'<h2>'+(tempsEcoule?(doc.revision?"Temps écoulé : fin de la révision.":"Temps écoulé : la séance s'arrête là."):(doc.revision?"Révision terminée":"Séance terminée"))+'</h2>'+
+  var gagne=(doc.monte||[]).map(function(cid){ return '<li>'+esc(comp(cid).nom)+' : niveau « '+NIVEAUX[Math.min(4,niveau(cid)-1)]+' »</li>'; }).join("");
+  if(gagne) parler("Niveau gagné !");
+  app.innerHTML='<section class="bilan">'+cube()+(gagne?'<div class="regle-carte"><strong>🌱 Niveau gagné !</strong><ul>'+gagne+'</ul></div>':'')+'<h2>'+(tempsEcoule?(doc.revision?"Temps écoulé : fin de la révision.":"Temps écoulé : la séance s'arrête là."):(doc.revision?"Révision terminée":"Séance terminée"))+'</h2>'+
     '<p class="gros">+'+doc.points+'</p><p>points de Force. Note-les dans ton carnet Jedi.</p>'+(doc.cahier?'<p class="suite">Prends ta page de cahier en photo : Claude vérifiera ta correction.</p>':'')+liste+
     (erreur?'<p class="retour warn">Attention : la séance n\'a pas pu être enregistrée. Préviens maman.</p>':'')+
     (doc.cahier?'<p><button class="btn principal" id="depCahier">📸 Dépose la photo de ta page</button></p>':'')+
@@ -7758,7 +8243,7 @@ function vueParents(){
   '<p>Les photos (feuille de la maîtresse, leçons, dictées corrigées, évaluations, textes, cahier) se déposent avec le bouton <strong>📸 Déposer</strong> de l\'accueil : Claude les relève et met à jour le Holocron, après accord de papa. Les bilans des séances partent tout seuls. Le lien ne change pas.</p>'+
   '<p class="petit">Chargé en ce moment : '+etatFeuille+' — '+esc(C.regle.titre)+', '+(C.mots||[]).length+' mots.</p>'+
   (D.lecons.length?'<p class="petit">Leçons à découvrir (une par séance) : '+D.lecons.map(function(l){ return esc(l.titre||l.matiere)+(l.echeance?' (contrôle le '+dateFr(l.echeance)+')':''); }).join(" · ")+'</p>':'<p class="petit">Aucune leçon nouvelle en attente.</p>')+
-  planifHTML()+
+  planifHTML()+socleHTML()+
   '</section>'+
 
   '<section><h3>Dépôt (envoi vers papa et Claude)</h3>'+
@@ -7824,6 +8309,13 @@ function vueParents(){
 }
 function retour2(sel,h,c){ var r=$(sel); if(!r) return; r.className="retour "+(c||""); r.innerHTML=h; }
 
+/* ---- Socle (espace parents) ---- */
+function socleHTML(){
+  if(!D.socle) return "";
+  var diag = socleOuvert() ? 'Test de placement terminé'+(D.socle.diag.date?' le '+dateFr(D.socle.diag.date):'')+'.' : 'Test de placement en cours : '+D.socle.diag.groupes+' séance(s) sur '+DIAG_GROUPES.length+'.';
+  return '<p class="petit"><strong>Socle</strong> · '+diag+'</p><ul class="petit">'+COMPETENCES.map(function(c){ var n=niveau(c.id);
+    return '<li>'+esc(c.nom)+' : '+(n?'niveau '+n+' sur 5 ('+NIVEAUX[n-1]+')':'pas encore ouvert')+(D.socle.diag.res[c.id]!==undefined?' · placement : '+D.socle.diag.res[c.id]+' niveau(x) acquis':'')+'</li>'; }).join("")+'</ul>';
+}
 /* ---- État du planificateur espacé (espace parents) ---- */
 function planifHTML(){
   var c=D.cartes.c, ids=Object.keys(c).filter(function(id){ return D.reg[id]; }), boites=INTERVALLES.map(function(){ return 0; }), dues=0, ancrees=0;
@@ -8000,9 +8492,12 @@ function bilanJSON(s,doc){
     blocs:(s.blocsNoms||[]), lecon:doc.lecon, missions:doc.missions,
     items:(s.res||[]).map(function(r){ var g=D.reg[r.id]||{}; return {id:r.id, type:g.type||"", ok:r.ok, ms:(typeof r.ms==="number"?r.ms:null)}; }),
     pieges:doc.pieges, motsVus:doc.motsVus, ouvertures:doc.ouvertures, boss:[],
+    socle:D.socle?{niv:D.socle.niv, monte:doc.monte||[], placement:doc.diag||{}, placementDetail:s.diagDetail||[], essais:s.socleStats||[]}:null,
     planificateur:{suivies:Object.keys(c).length, dues:dues, boites:boites}};
 }
 
+/* Crochet pour le test automatique uniquement (adresse de test, jamais sur la tablette) */
+if(location.hostname==="holocron.test") window.__holocronTest={attendu:function(){ return S&&S.attendu; }, conjuguer:conjuguer, faits:faits, genereQ:genereQ, generePapier:generePapier};
 /* ================= DÉMARRAGE (tablette, sans compte) ================= */
 Store.initLocal();
 vueChargement();

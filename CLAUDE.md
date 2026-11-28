@@ -5,7 +5,7 @@
 - Tu tournes **sur le PC de Thibaud** (son père), qui te pilote **depuis son téléphone** grâce au contrôle à distance : réponses **courtes, en français**, lisibles sur mobile, sans jargon technique. Il envoie surtout des photos et quelques mots (« feuille », « leçon », « cahier »).
 - Tu as accès à son **vault Obsidian** : `C:\Users\Thibaud\Vault\2nd Cerveau Thibaud`. Respecte les conventions de son `CLAUDE.md` à la racine du vault.
 - Principe éducatif : **la machine prépare, Erwan exécute, les parents valident**. Erwan n'a jamais accès à une IA : tu prépares du contenu fixe, publié dans la page.
-- **Holocron v3 en cours** (cahier des charges dans le vault : « 🚀 Holocron v3 — cahier des charges »), livré par lots. **L2 (moteur) livré le 2026-11-28** : planificateur espacé, « Regarde, cache, écris, vérifie », fin des choix piégés en orthographe. **L1 (dépôt) livré le 2026-11-28** : bouton 📸 Déposer, bilans JSON automatiques, envoi vers le dépôt privé `holocron-depot`. À venir : L3 socle, L4 jeu et durée, L5 courrier. Méthode : sciences cognitives (pratique de récupération, espacement, entrelacement, production plutôt que reconnaissance, **jamais d'écriture fausse montrée pour l'orthographe**, feedback immédiat).
+- **Holocron v3 en cours** (cahier des charges dans le vault : « 🚀 Holocron v3 — cahier des charges »), livré par lots. **L2 (moteur) livré le 2026-11-28** : planificateur espacé, « Regarde, cache, écris, vérifie », fin des choix piégés en orthographe. **L1 (dépôt) livré le 2026-11-28** : bouton 📸 Déposer, bilans JSON automatiques, envoi vers le dépôt privé `holocron-depot`. **L3 (socle) livré le 2026-11-28** : calcul et conjugaison (réponse tapée + cahier), test de placement, bloc ciblé du profil d'erreurs. À venir : L4 jeu et durée, L5 courrier. Méthode : sciences cognitives (pratique de récupération, espacement, entrelacement, production plutôt que reconnaissance, **jamais d'écriture fausse montrée pour l'orthographe**, feedback immédiat).
 
 ## Le cycle de la semaine (fixé par la maîtresse)
 La maîtresse donne le **mercredi** une feuille (une règle d'orthographe + une liste de mots), pour une **dictée en classe le mardi suivant**.
@@ -18,6 +18,7 @@ La maîtresse donne le **mercredi** une feuille (une règle d'orthographe + une 
 - « Mots les plus durs » = ratés cette semaine (cartes, dictées, mots signalés par les parents) d'abord, puis ceux marqués `difficile`.
 - **Plus aucun choix entre des écritures fausses pour l'orthographe** (exposition aux fautes). Les phrases pièges sur une règle (a/à, et/est…) et la chasse aux pièges dans un texte restent.
 - **Planificateur espacé** (état dans la tablette : `etat/cartes`) : chaque mot de toutes les feuilles, chaque phrase piège, chaque question de leçon est une carte. Boîtes 1 · 2 · 4 · 8 · 16 · 32 · 64 jours ; réussite d'une carte due → boîte suivante ; échec → boîte 1 et la carte revient dans la même séance ; boîte 64 = ancrée, contrôle une fois par trimestre. Rien ne sort. Les cartes dues passent en premier ; les cartes jamais vues entrent peu à peu (15 par jour au plus). Le carnet des mots difficiles et les leçons commencées ont été migrés dedans.
+- **Socle** (calcul et conjugaison, généré par l'appli, rien à publier) : 16 compétences à 5 niveaux (tables, compléments, doubles, ×10, calcul en ligne, fractions et décimaux, opérations posées, problèmes ; présent, futur, imparfait, passé composé, passé simple, conditionnel et impératif en anticipation CM2). Test de placement pendant les 3 premières séances ; ensuite chaque jour un bloc « Mon socle » : 1 exercice sur le cahier (minuté, puis correction avec le modèle) et des réponses tapées (faits = cartes du planificateur). Niveau suivant : 85 % des faits du niveau consolidés, ou 85 % sur les 10 derniers essais ; moins de 70 % → niveau précédent. État : `etat/socle`. Les niveaux sont dans chaque bilan du dépôt : reporte-les dans « 🧱 Socle — Erwan (référentiel) ».
 - Le Holocron compose seul la séance selon le jour. Tu ne changes que le **contenu**.
 - **Révisions** (bouton de l'accueil, à tout moment) : Erwan ou un parent coche les leçons (`lecons`), les listes de mots (`semaine` + `archives`) et/ou les mots difficiles, choisit 15, 30, 45 ou 60 min, ou lance la « Grande révision » (tout, 1 h). Ça ne compte pas comme séance du jour ; un échec y renvoie quand même la carte en boîte 1.
 
@@ -38,6 +39,8 @@ PUBLIE = {
   archives:[{id (mercredi), titre, regle, mots, pieges}] (les semaines passées : planificateur espacé et « Révisions »),
   carnet:  [{mot, phrase, semaine:"AAAA-MM-JJ" ou "avant"}] (mots ratés d'autres semaines : importés une seule fois chacun,
             ils entrent dans le planificateur en boîte 1 ; ne jamais retirer une entrée — sinon elle serait réimportée si on la remet),
+  profil:  { semaine:"AAAA-MM-JJ" (lundi), cibles:[n° de catégories du profil d'erreurs, les 2 plus fréquentes], consigne?, mots:[{mot, phrase}] (mots d'usage ratés, catégorie 7) }
+           → bloc « Mon entraînement ciblé » chaque jour : cat. 1 = terminaisons avec je/tu/il (conjugaison tapée), 2 = temps (futur, conditionnel, imparfait, passé composé), 7 = mots d'usage (« Regarde, cache, écris, vérifie »). À mettre à jour chaque dimanche d'après « 🧬 Profil d'erreurs ».
   deck:    null ou [{mot, emoji}] (vocabulaire anglais — module en pause : ANGLAIS_ACTIF = false)
 }
 QCM = {q, options:[3], reponse (recopiée à l'identique d'une option), explication (1 phrase bienveillante)}
@@ -91,7 +94,7 @@ Pas de modification de l'appli. Réponds à Thibaud avec : les mots mal orthogra
 ## Règles à ne jamais enfreindre
 - **Fichier autonome** : CSS et JS inclus ; seules les polices Google (avec repli) sont chargées de l'extérieur ; aucune capacité Claude. Garder la balise `<meta name="robots" content="noindex, nofollow">`.
 - **Réseau : une seule exception** (v3, décision Thibaud du 2026-11-28) : la fonction `envoyerGithub`, **envoi uniquement** (PUT) vers `api.github.com/repos/thibaudmarec/holocron-depot`. Rien ne revient vers Erwan. **Aucun jeton dans le code publié** (la page est publique) : le jeton fin, limité à ce dépôt, est saisi sur la tablette. Les photos sont ré-encodées (sans EXIF ni GPS). Aucune donnée personnelle autre que le prénom dans les envois. Le test vérifie tout cela.
-- **Ne jamais effacer la progression d'Erwan** : ne pas changer la clé de stockage `holocron-v2` ni les chemins `seances/…`, `contrat/<mercredi>`, `carnet/mots`, `etat/lecons`, `etat/lecons-faites`, `etat/deblocage`, `etat/cartes` (v3), `holocron-guidage`. Toute évolution de format doit relire l'ancien (le carnet et les leçons v2 sont relus et migrés, jamais effacés).
+- **Ne jamais effacer la progression d'Erwan** : ne pas changer la clé de stockage `holocron-v2` ni les chemins `seances/…`, `contrat/<mercredi>`, `carnet/mots`, `etat/lecons`, `etat/lecons-faites`, `etat/deblocage`, `etat/cartes` (v3), `etat/socle` (v3), `holocron-guidage`. Toute évolution de format doit relire l'ancien (le carnet et les leçons v2 sont relus et migrés, jamais effacés).
 - Réglages en tête du script (`CODE_PARENTS`, `DUREE_MIN`, `DUREE_WEEKEND`, `LANCEMENT`, `ANGLAIS_ACTIF`) et du planificateur (`INTERVALLES`, `ANCRAGE`, `NOUVELLES_PAR_JOUR`, `BUDGET_CARTES`) : ne pas modifier sans demande.
 - Contenu adapté à un enfant de 9 ans ; aucune donnée personnelle autre que le prénom.
 
@@ -107,6 +110,7 @@ Notes de référence, dans `02 - Areas/Famille/Erwan/` :
 - **« 📚 Leçons — Erwan (CM1 2026-2027) »** : tout le contenu de la maîtresse partagé avec Claude (voir la règle ci-dessus).
 - **« 💠 Holocron — mode d'emploi »** : les règles de l'appli, pour les parents et pour toi. Si tu fais évoluer l'appli (sur demande), mets à jour cette note et ajoute une ligne datée dans ses « Décisions & jalons ».
 - **« Dictées d'entraînement/📒 Archive des mots de dictée — Erwan »** : l'archive de toutes les feuilles, à tenir à jour (voir les tâches ci-dessus).
+- **« 🧱 Socle — Erwan (référentiel) »** : compétences, niveaux, résultat du placement, à tenir d'après les bilans.
 - **« 🧬 Profil d'erreurs — Erwan »** : les fautes par catégorie, par semaine et par source ; les 2 catégories actives les plus fréquentes reçoivent des exercices ciblés.
 - **« 🚀 Holocron v3 — cahier des charges »**, **« 🧩 Holocron — inventaire des fonctionnalités »** : la v3 et l'état de l'appli.
 - **« Dictées d'entraînement/🔄 Cycle dictée hebdo — Erwan »** et **« 00 - Note d'Area - Erwan »** : lecture seulement, sauf demande de Thibaud.

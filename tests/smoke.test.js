@@ -74,6 +74,9 @@ if(P.packs){
   ["pack1","pack2"].forEach(k=>{ const p=P.packs[k]; if(!p) return; if(!p.texteA||!p.texteB) err(k+" incomplet");
     (p.erreursB||[]).forEach((e,j)=>{ if(p.texteB.indexOf(e.faute)<0) err(k+" : faute "+j+" (« "+e.faute+" ») absente du texte B"); }); });
 }
+if(P.profil){ const pr=P.profil;
+  if(!Array.isArray(pr.cibles)||pr.cibles.some(c=>!(c>=1&&c<=9))) err("profil.cibles : numéros de catégories 1 à 9");
+  (pr.mots||[]).forEach((m,i)=>{ if(!m.mot||!m.phrase) err("profil.mots "+i+" : mot et phrase"); }); }
 if(erreurs.length){ console.error("CONTENU INVALIDE :\n - "+erreurs.join("\n - ")); process.exit(1); }
 console.log("✓ Contenu cohérent ("+((P.semaine&&P.semaine.mots)||[]).length+" mots, "+(P.lecons||[]).length+" leçon(s), "+(P.archives||[]).length+" semaines archivées)");
 
@@ -144,11 +147,13 @@ async function seance(date,opts){
   if(!go && /Pas de séance à l'écran/.test(d.body.textContent)){ stock=w.localStorage.getItem('holocron-v2'); w.close(); return "rien"; }
   assert(go,date+" : bouton de séance absent");
   go.click(); await pause(20);
-  let k=0, dicte=0, retours=0;
+  let k=0, dicte=0, retours=0, tapees=0;
   for(let n=0;n<4000;n++){
     const c=d.querySelector('#carte'); if(!c) break;
     if(/Il revient|reviendra tout à l'heure|On le revoit/.test(c.textContent)) retours++;
     if((/Mot n°|Phrase \d+ sur/.test(c.textContent) && d.querySelector('#suite')) || d.querySelector('.orth:not([disabled])')) dicte++;
+    const rp=d.querySelector('#rep'), vl=d.querySelector('#valider');
+    if(rp && vl){ const att=(w.__holocronTest.attendu()||["0"]); const juste=rp.dataset.etape==="recopie"||hasard()<0.85; rp.value=juste?att[0]:"999"; vl.click(); tapees++; await pause(1); continue; }
     const cp=d.querySelector('#codeP'); if(cp){ cp.value="2808"; d.querySelector('#okP').click(); await pause(1); continue; } /* dictée avec un parent */
     const v=d.querySelector('#verif');
     if(v&&v.disabled){ await pause(500); continue; }
@@ -172,7 +177,7 @@ async function seance(date,opts){
   if(opts.revision){ d.querySelector('#acc').click(); await pause(30); assert(d.querySelector('#go')||/Pas de séance/.test(d.body.textContent),date+" : après une révision, la séance du jour doit rester possible"); }
   stock=w.localStorage.getItem('holocron-v2');
   w.close();
-  return {pts, retours};
+  return {pts, retours, tapees};
 }
 function verifierEtat(jour,label){
   const st=lire(), cartes=st["etat/cartes"]; assert(cartes&&cartes.c,label+" : état du planificateur absent");
@@ -192,7 +197,33 @@ function verifierEtat(jour,label){
     assert(a.every((x,i)=>b[i]===x), label+" : passages de la leçon "+id+" perdus"); });
   return cartes;
 }
+async function verifierSocle(){
+  const dom=new JSDOM(html,{runScripts:"dangerously",url:"https://holocron.test/",beforeParse(w){ w.SpeechSynthesisUtterance=function(){}; w.speechSynthesis={getVoices:()=>[],speak(){},cancel(){}}; w.indexedDB=new IDBFactory(); w.fetch=async()=>({ok:true,status:201}); }});
+  await new Promise(r=>setTimeout(r,80));
+  const H=dom.window.__holocronTest; assert(H,"crochet de test absent");
+  const attendus=[["vouloir","v-pres",0,"veux"],["savoir","v-pres",0,"sais"],["venir","v-pres",0,"viens"],["être","v-cond",0,"serais"],["prendre","v-pres",2,"prend"],
+    ["manger","v-pres",3,"mangeons"],["commencer","v-pres",3,"commençons"],["commencer","v-imp",0,"commençais"],["commencer","v-imp",3,"commencions"],["manger","v-imp",3,"mangions"],["manger","v-imp",5,"mangeaient"],
+    ["aller","v-fut",0,"irai"],["venir","v-fut",5,"viendront"],["voir","v-fut",3,"verrons"],["pouvoir","v-cond",2,"pourrait"],["finir","v-pres",5,"finissent"],["finir","v-imp",4,"finissiez"],["être","v-imp",0,"étais"],
+    ["aller","v-pc",5,"sont allés"],["tomber","v-pc",0,"suis tombé"],["devoir","v-pc",2,"a dû"],["faire","v-pc",3,"avons fait"],["avoir","v-pc",0,"ai eu"],["finir","v-pc",1,"as fini"],
+    ["faire","v-ps",5,"firent"],["manger","v-ps",2,"mangea"],["commencer","v-ps",2,"commença"],["chanter","v-ps",5,"chantèrent"],["venir","v-ps",2,"vint"],["finir","v-ps",5,"finirent"],
+    ["chanter","v-imper",1,"chante"],["être","v-imper",3,"soyons"],["finir","v-imper",4,"finissez"],["aller","v-imper",1,"va"],["avoir","v-imper",1,"aie"],
+    ["voir","v-imp",3,"voyions"],["dire","v-pres",4,"dites"],["faire","v-pres",5,"font"],["vouloir","v-pres",5,"veulent"],["jouer","v-fut",1,"joueras"],["obéir","v-pres",0,"obéis"]];
+  attendus.forEach(([v,tp,pp,f])=>{ const c=H.conjuguer(v,tp,pp); assert.strictEqual(c.f,f,"conjugaison : "+v+" ("+tp+", personne "+pp+") donne « "+c.f+" » au lieu de « "+f+" »"); });
+  assert.strictEqual(H.conjuguer("avoir","v-pres",0).pron,"j'","« j'ai » : élision attendue");
+  assert(H.conjuguer("aller","v-pc",0).ok.includes("suis allée"),"passé composé avec être : le féminin doit être accepté");
+  /* chaque fait de calcul : la réponse publiée est juste */
+  const ev=q=>{ let m;
+    if((m=q.match(/^Complément à (\d+) : (\d+) \+ \? = \d+$/))) return +m[1]-+m[2];
+    if((m=q.match(/^Le double de (\d+)$/))) return 2*m[1]; if((m=q.match(/^La moitié de (\d+)$/))) return m[1]/2;
+    return Function("return ("+q.replace(/,/g,".").replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/ 000/g,"000")+")")(); };
+  let nf=0; ["c-add","c-mul","c-comp","c-dbl","c-x10"].forEach(id=>{ for(let n=1;n<=5;n++) H.faits(id,n).forEach(f=>{ nf++; const r=Math.round(ev(f.q)*1000)/1000; assert.strictEqual(f.rep[0],String(r).replace(".",","),"fait faux : "+f.q+" → "+f.rep[0]); }); });
+  for(let k=0;k<200;k++){ ["c-ligne","c-dec"].forEach(id=>{ const n=1+k%5, g=H.genereQ(id,n); if(id==="c-ligne"||/[+]/.test(g.q)&&!/de|dixièmes|centièmes|grand/.test(g.q)){ const r=Math.round(ev(g.q)*1000)/1000; assert.strictEqual(g.rep[0],String(r).replace(".",","),"calcul généré faux : "+g.q+" → "+g.rep[0]); } }); }
+  for(let n=1;n<=5;n++){ ["c-pose","c-pb","v-pres","v-pc","v-ps","v-imper"].forEach(id=>{ const pp=H.generePapier(id,n); assert(pp && pp.items.length && pp.items.every(i=>i.q&&i.r),"exercice papier vide : "+id+" niveau "+n); }); }
+  dom.window.close();
+  console.log("✓ Socle : "+attendus.length+" formes conjuguées vérifiées, "+nf+" faits de calcul justes, calcul en ligne et exercices papier générés");
+}
 (async()=>{
+  await verifierSocle();
   /* Jour 0 (mercredi de la feuille en cours) : migration de l'état v2 */
   const r0=await seance(isoJ(0)+"T18:40:00",{mots:true});
   let st=lire(), cartes=st["etat/cartes"];
@@ -202,14 +233,14 @@ function verifierEtat(jour,label){
   idsAvant=new Set(Object.keys(cartes.c));
   verifierEtat(isoJ(0),"jour 0");
   console.log("✓ Migration de l'état v2 : "+v2Avant["carnet/mots"].mots.length+" mots du carnet, leçon commencée, contrat et séances conservés ("+Object.keys(cartes.c).length+" cartes)");
-  let retoursTot=r0.retours, seances=1, rien=0;
+  let retoursTot=r0.retours, seances=1, rien=0, tapeesTot=r0.tapees;
   for(let n=1;n<=60;n++){
     const jour=isoJ(n), dow=new Date(jour+"T12:00:00").getDay(), h=(dow===6||dow===0)?"10:00:00":"18:00:00";
     const avecMots = n<=5; /* première semaine : le cycle de la feuille en cours */
     if(n===3) cleSaisie=true; horsLigne=(n===6||n===7);
     const r=await seance(jour+"T"+h,{mots:avecMots, ecranDepot:n===2});
     if(r==="rien"){ rien++; continue; }
-    seances++; retoursTot+=r.retours;
+    seances++; retoursTot+=r.retours; tapeesTot+=r.tapees;
     if(n===9) await seance(jour+"T20:00:00",{revision:true}); /* une grande révision, en plus de la séance du jour */
     verifierEtat(jour,"jour "+n);
     const s=Object.entries(lire()).filter(([k,v])=>k.startsWith("seances/")&&v.date===jour&&!v.revision).map(([k,v])=>v)[0];
@@ -223,6 +254,10 @@ function verifierEtat(jour,label){
   const decouvrir=(P.lecons||[]).filter(l=>!l.revisionSeule && !(l.echeance && l.echeance<isoJ(0)) && !((v2Avant["etat/lecons"].etats[l.id]||{}).passages||[]).length);
   decouvrir.forEach(l=>{ assert(cartes.lecons.indexOf(l.id)>=0,"la leçon nouvelle "+l.id+" n'a pas été découverte en 60 jours"); cartesLecon(l).forEach(id=>assert(cartes.c[id],"leçon "+l.id+" : carte absente du planificateur "+id)); });
   const moyPapier=papiers.reduce((a,b)=>a+b,0)/papiers.length;
+  const so=lire()["etat/socle"]; assert(so && so.diag && so.diag.groupes===3,"le test de placement doit être terminé après 3 séances ("+(so&&so.diag&&so.diag.groupes)+")");
+  assert(Object.keys(so.niv).filter(k=>so.niv[k]>0).length>=10,"compétences du socle ouvertes : "+JSON.stringify(so.niv));
+  const socleCartes=Object.keys(cartes.c).filter(id=>/^(c|v):/.test(id)).length; assert(socleCartes>40,"trop peu de cartes du socle : "+socleCartes);
+  console.log("✓ Socle : placement en 3 séances, niveaux "+Object.entries(so.niv).map(([k,v])=>k+"="+v).join(" ")+", "+socleCartes+" cartes de calcul et de conjugaison, "+tapeesTot+" réponses tapées");
   /* dépôt : tous les bilans arrivent (y compris ceux faits sans clé ou hors ligne), une seule fois chacun, bien formés */
   await seance(isoJ(61)+"T18:00:00",{}); /* une dernière ouverture pour vider la file */
   const bilans=recus.filter(r=>/\/bilan-(seance|revision)-\d{6}-[a-z0-9]+\.json$/.test(r.chemin)).map(r=>JSON.parse(r.contenu));
@@ -235,7 +270,7 @@ function verifierEtat(jour,label){
   console.log("✓ Dépôt : "+bilans.length+" bilans reçus une seule fois chacun (y compris ceux faits sans clé ou hors ligne), aucune clé dans les envois, écran 📸 Déposer");
   assert(dues<=120,"trop de cartes en retard au bout de 60 jours : "+dues);
   console.log("✓ 60 jours simulés : "+seances+" séances, aucune carte perdue, aucune durée dépassée, les cartes ratées reviennent dans la même séance");
-  console.log("✓ Planificateur : "+Object.keys(cartes.c).length+" cartes suivies sur "+reg+", par boîte (1·2·4·8·16·32·64 j) : "+boites.join(" · ")+", en retard à J+60 : "+dues);
+  console.log("✓ Planificateur : "+Object.keys(cartes.c).filter(id=>!/^(c|v):/.test(id)).length+" cartes de contenu suivies sur "+reg+" (+ socle), toutes cartes confondues, par boîte (1·2·4·8·16·32·64 j) : "+boites.join(" · ")+", en retard à J+60 : "+dues);
   console.log("ℹ Part de papier (temps estimé) : "+Math.round(moyPapier*100)+" % en moyenne");
   console.log("✓ Tous les tests passent");
   process.exit(0);
