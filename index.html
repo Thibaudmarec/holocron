@@ -188,6 +188,8 @@ th{font-family:"Chakra Petch",sans-serif}
 .pack{white-space:pre-wrap;font-size:1.25rem;line-height:1.7;background:var(--bg);padding:1rem;border-radius:10px}
 .petit{font-size:.95rem;color:var(--muted)}
 .btn.second{font-size:1rem;padding:.6rem 1rem}
+label.btn.photo{display:inline-block;cursor:pointer;text-align:center}
+#etatDepot{min-height:1em}
 details summary{cursor:pointer;font-weight:700;margin:.6rem 0}
 .rangee{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
 .gros-num{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:2.2rem;color:var(--gold-ink);margin:.4rem 0 1rem}
@@ -7033,9 +7035,11 @@ function vueAccueil(){
     '<p class="jour">'+cfg.nom+'<span>'+esc(cfg.etape)+'</span></p>'+
     '</header><section class="action">'+action+'</section>'+
     tableauHTML()+
-    (active?'':'<p class="action"><button class="btn second" id="rev">🧠 Révisions</button></p>')+
+    (active?'':'<p class="action"><button class="btn second" id="rev">🧠 Révisions</button> <button class="btn second" id="dep">📸 Déposer</button></p><p class="note" id="etatDepot"></p>')+
     '<footer>'+boutonGuide()+' <button class="lien" id="parents">Espace parents</button></footer>';
   var rv=$("#rev"); if(rv) rv.onclick=vueRevisions;
+  var dp=$("#dep"); if(dp) dp.onclick=function(){ vueDepot(); };
+  majEtatDepot();
   var go=$("#go"); if(go) go.onclick=function(){ demarrer(active); };
   $("#parents").onclick=vueCode; brancherGuide();
 }
@@ -7181,7 +7185,7 @@ function demarrer(active){
     });
   }
   p.then(function(){
-    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false};
+    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
     afficher();
   }).catch(function(){ vueErreur("Impossible de démarrer la séance. Vérifie la connexion et réessaie."); });
 }
@@ -7198,7 +7202,7 @@ function afficher(){
   brancherGuide();
   var pr=$("#prec"); if(pr) pr.onclick=reculer;
   /* carte déjà faite (on est revenu en arrière) : ce qu'il y refait ne compte pas une 2e fois */
-  S.fait=S.fait||{};
+  S.fait=S.fait||{}; S.t0=Date.now();
   S.snap = S.fait[S.i] ? {pieges:S.pieges.length, resMots:(S.resMots||[]).length, lecOk:S.lecOk.length, lecRates:S.lecRates.length, orthRates:(S.orthRates||[]).length, res:S.res.length, points:S.points} : null;
   ({intro:vueIntro, decouverte:vueDecouverte, piege:vuePiege, dictMot:vueDictMot, relecture:vueRelecture, corrMot:vueCorrMot,
     regle:vueRegle, rcev:vueRcev, maman:vueMaman, choixMode:vueChoixMode, dictPhrase:vueDictPhrase, remise:vueRemise, dictParent:vueDictParent, corrTexte:vueCorrTexte, rendre:vueRendre, chasse:vueChasse, en:vueEn, essentiel:vueEssentiel, recite:vueRecite, qcm:vueQcm, ouverture:vueOuverture})[x.t](x);
@@ -7208,7 +7212,7 @@ function retour(h,c){ var r=$("#retour"); r.className="retour "+(c||""); r.inner
 function gagner(n){ S.points+=n; var p=$("#points"); p.textContent="+"+S.points; p.classList.remove("bump"); void p.offsetWidth; p.classList.add("bump"); }
 function verrouiller(){ document.querySelectorAll(".opt,.emo").forEach(function(b){ b.disabled=true; }); }
 /* Résultat d'une carte pour le planificateur espacé */
-function noter(x,ok){ if(S && x && x.cid) S.res.push({id:x.cid, ok:!!ok}); }
+function noter(x,ok){ if(S && x && x.cid) S.res.push({id:x.cid, ok:!!ok, ms:S.t0?Date.now()-S.t0:null}); }
 /* Une carte ratée revient dans la même séance, 3 à 5 cartes plus tard (une seule fois) */
 function reinjecter(x){
   if(!S || x.rep || x.reinjecte) return; x.reinjecte=true;
@@ -7656,7 +7660,7 @@ function demarrerRevision(choix,minutes){
   var doc={date:D.today, cycle:D.cycle, contenu:D.contenu.id, debut:Date.now(), fin:fin, termine:false, revision:true, points:0, pieges:[], missions:{}, ouvertures:[]};
   Store.set("seances/"+id,doc).then(function(){
     doc._id=id; D.seances.push(doc);
-    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, revision:true};
+    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, revision:true, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
     afficher();
   }).catch(function(){ vueErreur("Impossible de démarrer la révision. Réessaie."); });
 }
@@ -7695,21 +7699,24 @@ function fin(tempsEcoule){
     var ct=clone(D.contrat)||{}; ct[jf===6?"sam":"dim"]=true;
     p=p.then(function(){ return Store.set("contrat/"+D.cycle,ct); });
   }
+  p=p.then(function(){ deposerJSON(doc.revision?"bilan-revision":"bilan-seance", bilanJSON(s,doc)); }); /* bilan automatique vers le dépôt (file d'attente si pas de réseau) */
   p.then(charger).then(function(){ vueBilan(doc,tempsEcoule); })
    .catch(function(){ vueBilan(doc,tempsEcoule,true); });
 }
 
 function vueBilan(doc,tempsEcoule,erreur){
   var jour=dowOf(D.today), suite = doc.revision ? "Bravo pour cette révision, Jedi !" : jour===5 ? "La suite : ton créneau de jeu, si tu l'as débloqué." : "La suite : 15 minutes de lecture.";
-  parler((tempsEcoule?"Temps écoulé. ":(doc.revision?"Révision terminée. ":"Séance terminée. "))+"Tu as gagné "+doc.points+" points de Force."+(doc.cahier?" Montre ton cahier à maman.":"")+" "+suite);
+  parler((tempsEcoule?"Temps écoulé. ":(doc.revision?"Révision terminée. ":"Séance terminée. "))+"Tu as gagné "+doc.points+" points de Force."+(doc.cahier?" Prends ta page de cahier en photo.":"")+" "+suite);
   var liste = doc.pieges.length
     ? '<p>Tes pièges du jour, à montrer à maman :</p><ul class="pieges">'+doc.pieges.map(function(p){ return '<li>'+esc(p.x)+(p.rattrape?' (rattrapé tout seul)':'')+'</li>'; }).join("")+'</ul>'
     : '<p>Aucun piège raté aujourd\'hui. Chapeau.</p>';
   app.innerHTML='<section class="bilan">'+cube()+'<h2>'+(tempsEcoule?(doc.revision?"Temps écoulé : fin de la révision.":"Temps écoulé : la séance s'arrête là."):(doc.revision?"Révision terminée":"Séance terminée"))+'</h2>'+
-    '<p class="gros">+'+doc.points+'</p><p>points de Force. Note-les dans ton carnet Jedi.</p>'+(doc.cahier?'<p class="suite">Montre ton cahier à maman.</p>':'')+liste+
+    '<p class="gros">+'+doc.points+'</p><p>points de Force. Note-les dans ton carnet Jedi.</p>'+(doc.cahier?'<p class="suite">Prends ta page de cahier en photo : Claude vérifiera ta correction.</p>':'')+liste+
     (erreur?'<p class="retour warn">Attention : la séance n\'a pas pu être enregistrée. Préviens maman.</p>':'')+
-    '<p class="suite">'+suite+'</p><button class="btn principal" id="acc">Retour au Holocron</button></section>';
+    (doc.cahier?'<p><button class="btn principal" id="depCahier">📸 Dépose la photo de ta page</button></p>':'')+
+    '<p class="suite">'+suite+'</p><button class="btn '+(doc.cahier?'second':'principal')+'" id="acc">Retour au Holocron</button></section>';
   $("#acc").onclick=vueAccueil; $("#acc").focus();
+  var dc=$("#depCahier"); if(dc) dc.onclick=function(){ var j=dowOf(D.today); vueDepot((j===6||j===0)&&!doc.revision?"dictee-entrainement":"cahier"); };
 }
 
 setInterval(function(){
@@ -7748,11 +7755,17 @@ function vueParents(){
   app.innerHTML='<div class="parents"><h2>Espace parents</h2>'+
 
   '<section><h3>Mettre à jour le Holocron</h3>'+
-  '<p>Le mercredi, prends en photo la feuille de la maîtresse (règle et mots), bien à plat. Pour une leçon, c\'est Erwan qui la prend en photo. Envoie les photos à papa : il les transmet à Claude, qui met à jour le Holocron. Le lien ne change pas.</p>'+
+  '<p>Les photos (feuille de la maîtresse, leçons, dictées corrigées, évaluations, textes, cahier) se déposent avec le bouton <strong>📸 Déposer</strong> de l\'accueil : Claude les relève et met à jour le Holocron, après accord de papa. Les bilans des séances partent tout seuls. Le lien ne change pas.</p>'+
   '<p class="petit">Chargé en ce moment : '+etatFeuille+' — '+esc(C.regle.titre)+', '+(C.mots||[]).length+' mots.</p>'+
   (D.lecons.length?'<p class="petit">Leçons à découvrir (une par séance) : '+D.lecons.map(function(l){ return esc(l.titre||l.matiere)+(l.echeance?' (contrôle le '+dateFr(l.echeance)+')':''); }).join(" · ")+'</p>':'<p class="petit">Aucune leçon nouvelle en attente.</p>')+
   planifHTML()+
   '</section>'+
+
+  '<section><h3>Dépôt (envoi vers papa et Claude)</h3>'+
+  '<p class="petit">'+(Depot.cle()?'Clé du dépôt enregistrée sur cette tablette.':'Aucune clé : les photos et les bilans attendent dans la tablette.')+' La clé (jeton GitHub limité au dépôt privé) ne sort jamais de cette tablette.</p>'+
+  '<label for="cleDepot" class="petit">Clé du dépôt (commence par github_pat_)</label><input id="cleDepot" class="saisie" type="password" autocomplete="off" spellcheck="false">'+
+  '<div class="rangee"><button class="btn second" id="saveCle">Enregistrer la clé</button><button class="btn second" id="testDepot">Tester l\'envoi</button>'+(Depot.cle()?'<button class="btn second" id="effCle">Effacer la clé</button>':'')+'</div>'+
+  '<p class="note" id="etatDepot"></p><div class="retour" id="retDepot" aria-live="polite"></div></section>'+
 
   '<section><h3>Grandes dictées du week-end</h3>'+
   (D.packs ? packHTML(D.packs.pack1,1)+packHTML(D.packs.pack2,2) : '<p class="petit">Pas encore préparées pour cette semaine : papa les demande à Claude après avoir envoyé la feuille.</p>')+
@@ -7779,6 +7792,17 @@ function vueParents(){
   '<button class="lien" id="ret">Retour au Holocron</button></div>';
 
   $("#ret").onclick=vueAccueil;
+  majEtatDepot();
+  $("#saveCle").onclick=function(){ var v=$("#cleDepot").value.trim(); if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){ retour2("#retDepot","Ce n'est pas une clé GitHub valide.","warn"); return; } try{ localStorage.setItem(DEPOT.cleStockage,v); }catch(e){} $("#cleDepot").value=""; Depot.erreur=null; retour2("#retDepot","Clé enregistrée. Fais « Tester l'envoi ».","bon"); Depot.envoyer(); };
+  $("#testDepot").onclick=function(){
+    var cle=Depot.cle(); if(!cle){ retour2("#retDepot","Enregistre d'abord la clé.","warn"); return; }
+    retour2("#retDepot","Envoi d'un test…","");
+    envoyerGithub(cle,"depot/"+D.today+"/test-"+heureCompacte()+".json",b64Texte(JSON.stringify({v:1,type:"test",date:D.today})),"Test du dépôt").then(function(r){
+      retour2("#retDepot", r.ok ? "✅ Le dépôt marche : papa recevra les photos et les bilans." : (r.status===401||r.status===403||r.status===404) ? "❌ La clé est refusée (code "+r.status+") : vérifie qu'elle donne l'écriture sur holocron-depot." : "❌ Erreur "+r.status+". Réessaie plus tard.", r.ok?"bon":"warn");
+      if(r.ok) Depot.envoyer();
+    }).catch(function(){ retour2("#retDepot","❌ Pas de réseau, ou envoi bloqué par le navigateur (boucliers Brave ?).","warn"); });
+  };
+  var ec=$("#effCle"); if(ec) ec.onclick=function(){ try{ localStorage.removeItem(DEPOT.cleStockage); }catch(e){} vueParents(); };
   $("#debloquer").onclick=function(){ Store.set("etat/deblocage",{date:D.today}).then(function(){ D.deblocage=D.today; retour2("#retDeb","Une nouvelle séance est autorisée aujourd'hui.","bon"); }); };
   ["cMer","cSam","cDim"].forEach(function(id){
     $("#"+id).onchange=function(){
@@ -7819,10 +7843,170 @@ function packHTML(p,n){
     ((p.leurres||[]).length?'<p class="petit">Leurres corrects à ne pas toucher : '+esc(p.leurres.join(" / "))+'</p>':'')+'</details></div>';
 }
 
+/* ================= DÉPÔT (v3, lot L1) =================
+   Seul appel réseau de l'appli (exception expresse du cahier des charges v3, § 3) : ENVOI uniquement,
+   vers le dépôt GitHub privé holocron-depot, que Claude Code relève. Rien ne revient vers Erwan.
+   Le jeton (limité à l'écriture de ce dépôt) est saisi par un parent dans l'espace parents et reste dans la tablette :
+   il n'est jamais dans le code publié, ni dans les fichiers envoyés.
+   Photos ré-encodées (métadonnées EXIF et position GPS supprimées, côté long 1600 px, JPEG) ; file d'attente hors ligne. */
+var DEPOT={proprio:"thibaudmarec", depot:"holocron-depot", branche:"main", cleStockage:"holocron-depot-cle", maxOctets:2*1024*1024};
+var TYPES_DEPOT=[
+  {cle:"dictee-entrainement", nom:"Dictée d'entraînement", ic:"✍️"},
+  {cle:"dictee-classe", nom:"Dictée de classe corrigée", ic:"🏫"},
+  {cle:"evaluation", nom:"Évaluation", ic:"📝"},
+  {cle:"lecon", nom:"Leçon", ic:"📚"},
+  {cle:"texte", nom:"Mon texte (atelier)", ic:"📬"},
+  {cle:"cahier", nom:"Mon cahier", ic:"📓"},
+  {cle:"feuille", nom:"Feuille de la maîtresse", ic:"📄"}
+];
+var Depot={
+  idb:null, memoire:[], envoiEnCours:false, erreur:null,
+  cle:function(){ try{ return localStorage.getItem(DEPOT.cleStockage)||""; }catch(e){ return ""; } },
+  ouvrir:function(){
+    var self=this;
+    if(self.idb) return Promise.resolve(self.idb);
+    if(typeof indexedDB==="undefined") return Promise.resolve(null);
+    return new Promise(function(ok){
+      try{
+        var r=indexedDB.open("holocron-depot",1);
+        r.onupgradeneeded=function(){ r.result.createObjectStore("file",{keyPath:"id"}); };
+        r.onsuccess=function(){ self.idb=r.result; ok(self.idb); };
+        r.onerror=function(){ ok(null); };
+      }catch(e){ ok(null); }
+    });
+  },
+  tx:function(mode,fn){
+    var self=this;
+    return self.ouvrir().then(function(db){
+      if(!db) return fn(null);
+      return new Promise(function(ok,ko){ var t=db.transaction("file",mode), st=t.objectStore("file"), res=fn(st); t.oncomplete=function(){ ok(res&&res.result!==undefined?res.result:res); }; t.onerror=function(){ ko(t.error); }; });
+    });
+  },
+  ajouter:function(el){ var self=this; return self.tx("readwrite",function(st){ if(!st){ self.memoire.push(el); return null; } return st.put(el); }); },
+  liste:function(){ var self=this; return self.tx("readonly",function(st){ return st ? st.getAll() : self.memoire.slice(); }).then(function(l){ return (l||[]).sort(function(a,b){ return a.id<b.id?-1:1; }); }); },
+  retirer:function(id){ var self=this; return self.tx("readwrite",function(st){ if(!st){ self.memoire=self.memoire.filter(function(x){ return x.id!==id; }); return null; } return st.delete(id); }); },
+  /* Met en file un fichier : chemin depot/AAAA-MM-JJ/<type>-<HHMMSS>[-pN].jpg|json */
+  deposer:function(type,ext,base64,suffixe){
+    var d=new Date(), hms=String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+String(d.getSeconds()).padStart(2,"0");
+    var chemin="depot/"+D.today+"/"+type+"-"+hms+(suffixe?"-"+suffixe:"")+"-"+Math.random().toString(36).slice(2,6)+"."+ext;
+    var self=this;
+    return self.ajouter({id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8), chemin:chemin, type:type, contenu:base64, cree:Date.now(), essais:0})
+      .then(function(){ self.envoyer(); });
+  },
+  /* Envoi de la file : un fichier à la fois ; un échec réseau laisse le fichier en file (nouvel essai plus tard) */
+  envoyer:function(){
+    var self=this, cle=self.cle();
+    if(self.envoiEnCours || !cle || typeof fetch!=="function") return Promise.resolve();
+    if(typeof navigator!=="undefined" && navigator.onLine===false) return Promise.resolve();
+    self.envoiEnCours=true;
+    var suite=function(){
+      return self.liste().then(function(l){
+        if(!l.length) return;
+        var el=l[0];
+        return envoyerGithub(cle,el.chemin,el.contenu,"Dépôt "+el.type+" "+el.chemin.split("/")[1]).then(function(r){
+          if(r.ok || r.status===422){ self.erreur=null; return self.retirer(el.id).then(suite); } /* 422 : déjà déposé */
+          self.erreur = (r.status===401||r.status===403||r.status===404) ? "cle" : "reseau";
+        });
+      });
+    };
+    return suite().catch(function(){ self.erreur="reseau"; }).then(function(){ self.envoiEnCours=false; majEtatDepot(); });
+  }
+};
+/* LE seul appel réseau de l'appli */
+function envoyerGithub(cle,chemin,base64,message){
+  return fetch("https://api.github.com/repos/"+DEPOT.proprio+"/"+DEPOT.depot+"/contents/"+chemin.split("/").map(encodeURIComponent).join("/"),{
+    method:"PUT", headers:{"Authorization":"Bearer "+cle, "Accept":"application/vnd.github+json", "Content-Type":"application/json"},
+    body:JSON.stringify({message:message, content:base64, branch:DEPOT.branche})
+  });
+}
+function b64Texte(t){ return btoa(unescape(encodeURIComponent(t))); }
+function deposerJSON(type,obj){ try{ return Depot.deposer(type,"json",b64Texte(JSON.stringify(obj,null,1))); }catch(e){ return Promise.resolve(); } }
+/* Photo → JPEG ré-encodé par canvas : plus aucune métadonnée (EXIF, GPS), côté long 1600 px */
+function reencoder(fichier){
+  return new Promise(function(ok,ko){
+    var url=URL.createObjectURL(fichier), img=new Image();
+    img.onload=function(){
+      var k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)), w=Math.round(img.naturalWidth*k), h=Math.round(img.naturalHeight*k);
+      var c=document.createElement("canvas"); c.width=w; c.height=h; c.getContext("2d").drawImage(img,0,0,w,h);
+      URL.revokeObjectURL(url);
+      var q=0.8, essai=function(){ var b64=c.toDataURL("image/jpeg",q).split(",")[1]; if(b64.length*0.75>DEPOT.maxOctets && q>0.4){ q-=0.15; return essai(); } return b64; };
+      ok(essai());
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); ko(new Error("image illisible")); };
+    img.src=url;
+  });
+}
+function majEtatDepot(){
+  var el=null; try{ el=$("#etatDepot"); }catch(e){} if(!el) return;
+  Depot.liste().then(function(l){
+    var n=l.length;
+    el.textContent = !n ? (Depot.cle()?"✅ Tout est envoyé à papa.":"") :
+      !Depot.cle() ? "📤 "+n+" en attente : papa doit saisir la clé du dépôt." :
+      Depot.erreur==="cle" ? "⚠️ "+n+" en attente : la clé du dépôt ne marche plus, préviens papa." :
+      "📤 "+n+" en attente d'envoi (dès qu'il y a du réseau).";
+  });
+}
+if(typeof window!=="undefined"){ window.addEventListener("online",function(){ Depot.envoyer(); }); setInterval(function(){ if(!S) Depot.envoyer(); },60000); }
+
+/* ---- Écran « 📸 Déposer » : choisir le type, prendre une ou plusieurs pages, envoyer ---- */
+function vueDepot(typeImpose,retourVers){
+  var pages=[], type=typeImpose||null;
+  var dessiner=function(){
+    if(!type){
+      app.innerHTML='<div class="parents"><h2>📸 Déposer</h2><p class="note">Qu\'est-ce que tu prends en photo ?</p><div class="choix colonne">'+
+        TYPES_DEPOT.map(function(t){ return '<button class="btn opt" data-t="'+t.cle+'">'+t.ic+' '+esc(t.nom)+'</button>'; }).join("")+
+        '</div><button class="lien" id="ret">Retour au Holocron</button></div>';
+      document.querySelectorAll("[data-t]").forEach(function(b){ b.onclick=function(){ type=b.dataset.t; dessiner(); }; });
+      $("#ret").onclick=retourVers||vueAccueil;
+      parler("Qu'est-ce que tu prends en photo ?");
+      return;
+    }
+    var T=TYPES_DEPOT.find(function(t){ return t.cle===type; })||{nom:type,ic:"📸"};
+    app.innerHTML='<div class="parents"><h2>'+T.ic+' '+esc(T.nom)+'</h2>'+
+      '<p class="note">Pose la feuille bien à plat, dans la lumière, et prends toute la page.</p>'+
+      (pages.length?'<p>'+pages.length+' page'+(pages.length>1?'s':'')+' prête'+(pages.length>1?'s':'')+' ✓</p>':'')+
+      '<label class="btn principal photo">'+(pages.length?'📸 Une autre page':'📸 Prendre la photo')+'<input type="file" accept="image/*" capture="environment" id="photo" hidden></label>'+
+      (pages.length?'<button class="btn principal" id="fini">J\'ai fini, j\'envoie</button>':'')+
+      '<div class="retour" id="retour" aria-live="polite"></div><button class="lien" id="ret">Annuler</button></div>';
+    $("#photo").onchange=function(e){
+      var f=e.target.files&&e.target.files[0]; if(!f) return;
+      retour("Je prépare la photo…","");
+      reencoder(f).then(function(b64){ pages.push(b64); dessiner(); }).catch(function(){ retour("Cette photo n'a pas marché. Réessaie.","warn"); });
+    };
+    var fi=$("#fini"); if(fi) fi.onclick=function(){
+      fi.disabled=true;
+      var p=Promise.resolve();
+      pages.forEach(function(b64,i){ p=p.then(function(){ return Depot.ajouter({id:Date.now().toString(36)+"-"+i+"-"+Math.random().toString(36).slice(2,6), chemin:"depot/"+D.today+"/"+type+"-"+heureCompacte()+"-p"+(i+1)+"-"+Math.random().toString(36).slice(2,6)+".jpg", type:type, contenu:b64, cree:Date.now(), essais:0}); }); });
+      p.then(function(){ Depot.envoyer(); deposerJSON("bilan-depot",{v:1, type:"depot", photo:type, pages:pages.length, date:D.today}); vueDepose(retourVers); });
+    };
+    $("#ret").onclick=retourVers||vueAccueil;
+  };
+  dessiner();
+}
+function heureCompacte(){ var d=new Date(); return String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+String(d.getSeconds()).padStart(2,"0"); }
+function vueDepose(retourVers){
+  app.innerHTML='<section class="bilan">'+cube()+'<h2>✅ Déposé, papa le recevra.</h2><p id="etatDepot" class="note"></p><button class="btn principal" id="acc">Retour au Holocron</button></section>';
+  parler("Déposé ! Papa le recevra.");
+  majEtatDepot();
+  $("#acc").onclick=retourVers||vueAccueil;
+}
+/* ---- Bilan automatique de fin de séance ou de révision (JSON, sans aucune donnée personnelle) ---- */
+function bilanJSON(s,doc){
+  var c=D.cartes.c, boites=INTERVALLES.map(function(){ return 0; }), dues=0;
+  Object.keys(c).forEach(function(id){ boites[Math.min(c[id].b||0,6)]++; if(c[id].due<=D.today) dues++; });
+  return {v:1, type:doc.revision?"revision":"seance", date:D.today, jour:JOURS[dowOf(D.today)].nom, contenu:doc.contenu,
+    dureeChoisie:doc.duree||null, dureeEstimee:doc.estime||null, papierEstime:doc.papier||null,
+    dureeReelle:Math.round((Date.now()-(doc.debut||Date.now()))/1000), complet:doc.complet, points:doc.points,
+    blocs:(s.blocsNoms||[]), lecon:doc.lecon, missions:doc.missions,
+    items:(s.res||[]).map(function(r){ var g=D.reg[r.id]||{}; return {id:r.id, type:g.type||"", ok:r.ok, ms:(typeof r.ms==="number"?r.ms:null)}; }),
+    pieges:doc.pieges, motsVus:doc.motsVus, ouvertures:doc.ouvertures, boss:[],
+    planificateur:{suivies:Object.keys(c).length, dues:dues, boites:boites}};
+}
+
 /* ================= DÉMARRAGE (tablette, sans compte) ================= */
 Store.initLocal();
 vueChargement();
-charger().then(vueAccueil).catch(function(){ vueErreur("Le Holocron n'a pas pu se charger. Recharge la page."); });
+charger().then(vueAccueil).then(function(){ Depot.envoyer(); }).catch(function(){ vueErreur("Le Holocron n'a pas pu se charger. Recharge la page."); });
 })();
 
 </script>

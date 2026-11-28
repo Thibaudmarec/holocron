@@ -4,6 +4,8 @@
    3) simule 60 jours de séances sur la même tablette : planificateur espacé, aucune carte perdue,
       durées respectées, part de papier, leçons découvertes, révision libre. */
 const {JSDOM}=require('jsdom');
+const {IDBFactory,IDBKeyRange}=require('fake-indexeddb'); /* la file d'attente du dépôt (IndexedDB), partagée entre les séances comme sur la tablette */
+const idbTablette=new IDBFactory();
 const fs=require('fs'), path=require('path'), assert=require('assert');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const norm=s=>String(s).toLowerCase().replace(/[’`´]/g,"'").replace(/\s+/g," ").trim();
@@ -17,7 +19,13 @@ function extrairePublie(){
 const P=extrairePublie(), erreurs=[];
 const err=(m)=>erreurs.push(m);
 assert(html.includes('name="robots" content="noindex'),"balise noindex manquante");
-assert(!/fetch\(|XMLHttpRequest|claude\.use\(/.test(html.replace(/window\.claude/g,'')),"appel réseau ou capacité Claude interdits");
+/* Réseau : une seule exception (v3, § 3) — l'envoi vers le dépôt GitHub privé, dans une seule fonction */
+const script=html.slice(html.indexOf("<script>"));
+assert(!/XMLHttpRequest|sendBeacon|WebSocket|EventSource|claude\.use\(|window\.claude/.test(script),"appel réseau ou capacité Claude interdits");
+assert.strictEqual((script.match(/fetch\(/g)||[]).length,1,"un seul appel réseau autorisé (envoi vers le dépôt)");
+assert(/return fetch\("https:\/\/api\.github\.com\/repos\/"\+DEPOT\.proprio/.test(script),"le seul appel réseau doit viser api.github.com (dépôt privé)");
+assert(!/github_pat_[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{10,}/.test(html),"aucune clé ne doit être écrite dans le code publié");
+(script.match(/https?:\/\/[^"' )]+/g)||[]).forEach(u=>assert(/^https:\/\/api\.github\.com\/repos\/"?$|^https:\/\/api\.github\.com\/repos\/$/.test(u)||u.startsWith("https://api.github.com/repos/"),"adresse externe inattendue dans le script : "+u));
 assert(!/vueOrth|variantesAuto|it\("orth"/.test(html),"les choix piégés en orthographe ont été supprimés (v3) : ils ne doivent pas revenir");
 if(P.semaine){
   const s=P.semaine;
@@ -94,6 +102,9 @@ const REPONSES=new Map(); const ajouteRep=(q,r)=>{ const k=norm(q); if(!REPONSES
 (P.lecons||[]).forEach(l=>{ (l.recite||[]).forEach(q=>ajouteRep(q.q,q.r)); ["souvenir","compris"].forEach(k=>(l[k]||[]).forEach(q=>ajouteRep(q.q,q.reponse))); });
 [P.semaine,...(P.archives||[])].filter(Boolean).forEach(s=>(s.pieges||[]).forEach(p=>ajouteRep(p.phrase.replace("___","?"),p.reponse)));
 let stock=JSON.stringify(etatV2);
+/* dépôt simulé : pas de clé les 3 premiers jours (tout attend), puis clé saisie ; réseau coupé les jours 6 et 7 */
+const CLE="github_pat_TEST0000000000000000000000";
+let cleSaisie=false, horsLigne=false; const recus=[];
 let graine=42; const hasard=()=>{ graine=(graine*1103515245+12345)%2147483648; return graine/2147483648; };
 const lire=()=>JSON.parse(stock);
 const papiers=[], depassements=[];
@@ -108,6 +119,16 @@ async function seance(date,opts){
     w.SpeechSynthesisUtterance=function(t){this.text=t;};
     w.speechSynthesis={speaking:false,pending:false,paused:false,getVoices:()=>[],speak(){},cancel(){},resume(){}};
     if(stock) w.localStorage.setItem('holocron-v2',stock);
+    if(cleSaisie) w.localStorage.setItem('holocron-depot-cle',CLE);
+    w.indexedDB=idbTablette; w.IDBKeyRange=IDBKeyRange;
+    w.fetch=async(url,o)=>{
+      if(horsLigne) throw new Error("hors ligne");
+      assert(url.startsWith("https://api.github.com/repos/thibaudmarec/holocron-depot/contents/depot/"),"envoi vers une adresse inattendue : "+url);
+      assert.strictEqual(o.method,"PUT"); assert.strictEqual(o.headers.Authorization,"Bearer "+CLE);
+      assert(!o.body.includes(CLE),"la clé ne doit jamais être dans un fichier envoyé");
+      const b=JSON.parse(o.body); recus.push({chemin:decodeURIComponent(url.split("/contents/")[1]), contenu:Buffer.from(b.content,"base64").toString("utf8")});
+      return {ok:true,status:201,json:async()=>({})};
+    };
   }});
   const w=dom.window,d=w.document, errs=[];
   w.addEventListener('error',e=>errs.push(e.message));
@@ -115,6 +136,10 @@ async function seance(date,opts){
   await pause(60);
   if(opts.revision){ const rv=d.querySelector('#rev'); assert(rv,date+" : bouton Révisions absent"); rv.click(); await pause(10);
     const g=d.querySelector('#grande'); assert(g,date+" : grande révision absente"); g.click(); await pause(30); }
+  if(opts.ecranDepot){ const dp=d.querySelector('#dep'); assert(dp,"bouton 📸 Déposer absent de l'accueil"); dp.click(); await pause(10);
+    assert.strictEqual(d.querySelectorAll('[data-t]').length,7,"le dépôt doit proposer 7 types"); d.querySelector('[data-t="dictee-classe"]').click(); await pause(10);
+    const inp=d.querySelector('input[type=file]'); assert(inp && inp.getAttribute('capture')==="environment" && /image/.test(inp.accept),"prise de photo absente");
+    d.querySelector('#ret').click(); await pause(10); }
   const go=opts.revision ? {click(){}} : d.querySelector('#go');
   if(!go && /Pas de séance à l'écran/.test(d.body.textContent)){ stock=w.localStorage.getItem('holocron-v2'); w.close(); return "rien"; }
   assert(go,date+" : bouton de séance absent");
@@ -181,7 +206,8 @@ function verifierEtat(jour,label){
   for(let n=1;n<=60;n++){
     const jour=isoJ(n), dow=new Date(jour+"T12:00:00").getDay(), h=(dow===6||dow===0)?"10:00:00":"18:00:00";
     const avecMots = n<=5; /* première semaine : le cycle de la feuille en cours */
-    const r=await seance(jour+"T"+h,{mots:avecMots});
+    if(n===3) cleSaisie=true; horsLigne=(n===6||n===7);
+    const r=await seance(jour+"T"+h,{mots:avecMots, ecranDepot:n===2});
     if(r==="rien"){ rien++; continue; }
     seances++; retoursTot+=r.retours;
     if(n===9) await seance(jour+"T20:00:00",{revision:true}); /* une grande révision, en plus de la séance du jour */
@@ -197,6 +223,16 @@ function verifierEtat(jour,label){
   const decouvrir=(P.lecons||[]).filter(l=>!l.revisionSeule && !(l.echeance && l.echeance<isoJ(0)) && !((v2Avant["etat/lecons"].etats[l.id]||{}).passages||[]).length);
   decouvrir.forEach(l=>{ assert(cartes.lecons.indexOf(l.id)>=0,"la leçon nouvelle "+l.id+" n'a pas été découverte en 60 jours"); cartesLecon(l).forEach(id=>assert(cartes.c[id],"leçon "+l.id+" : carte absente du planificateur "+id)); });
   const moyPapier=papiers.reduce((a,b)=>a+b,0)/papiers.length;
+  /* dépôt : tous les bilans arrivent (y compris ceux faits sans clé ou hors ligne), une seule fois chacun, bien formés */
+  await seance(isoJ(61)+"T18:00:00",{}); /* une dernière ouverture pour vider la file */
+  const bilans=recus.filter(r=>/\/bilan-(seance|revision)-\d{6}-[a-z0-9]+\.json$/.test(r.chemin)).map(r=>JSON.parse(r.contenu));
+  assert(recus.every(r=>/^depot\/\d{4}-\d{2}-\d{2}\/[a-z-]+-\d{6}(-p\d+)?-[a-z0-9]+\.(json|jpg)$/.test(r.chemin)),"chemin de dépôt invalide");
+  assert.strictEqual(new Set(recus.map(r=>r.chemin)).size,recus.length,"un fichier a été envoyé deux fois");
+  assert(bilans.length>=seances,"bilans reçus : "+bilans.length+" pour "+seances+" séances (+ révision)");
+  assert(bilans.some(b=>b.type==="revision"),"le bilan de la grande révision manque");
+  bilans.forEach(b=>{ assert(b.date && b.items && b.planificateur && typeof b.dureeReelle==="number","bilan incomplet "+JSON.stringify(b).slice(0,120)); assert(!/Erwan|Marec/.test(JSON.stringify(b)),"donnée personnelle dans un bilan"); });
+  assert(bilans.some(b=>b.items.some(i=>typeof i.ms==="number")),"temps de réponse absents des bilans");
+  console.log("✓ Dépôt : "+bilans.length+" bilans reçus une seule fois chacun (y compris ceux faits sans clé ou hors ligne), aucune clé dans les envois, écran 📸 Déposer");
   assert(dues<=120,"trop de cartes en retard au bout de 60 jours : "+dues);
   console.log("✓ 60 jours simulés : "+seances+" séances, aucune carte perdue, aucune durée dépassée, les cartes ratées reviennent dans la même séance");
   console.log("✓ Planificateur : "+Object.keys(cartes.c).length+" cartes suivies sur "+reg+", par boîte (1·2·4·8·16·32·64 j) : "+boites.join(" · ")+", en retard à J+60 : "+dues);

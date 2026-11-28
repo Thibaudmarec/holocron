@@ -3,9 +3,11 @@
   "private": true,
   "description": "Le Holocron d'Erwan : entraînement quotidien (dictée, leçons, anglais)",
   "scripts": {
-    "test": "node tests/smoke.test.js"
+    "test": "node tests/smoke.test.js",
+    "releve": "node tools/releve.js"
   },
   "devDependencies": {
+    "fake-indexeddb": "^6.0.0",
     "jsdom": "^24.1.0"
   }
 }
