@@ -161,14 +161,15 @@ async function seance(date,opts){
   if(opts.reprise) assert(/Reprendre/.test(go.textContent),date+" : la séance interrompue doit se reprendre");
   go.click(); await pause(20);
   if(opts.reprise){ const m=d.querySelector('.mission'); assert(m && m.textContent==="Mission "+opts.reprise.items[opts.reprise.i].num+" sur "+opts.reprise.items[opts.reprise.i].total,date+" : la reprise ne repart pas où il s'était arrêté ("+(m&&m.textContent)+")"); }
-  let k=0, dicte=0, retours=0, tapees=0;
+  let k=0, dicte=0, retours=0, tapees=0, fbAttente=0;
   for(let n=0;n<4000;n++){
     if(opts.interrompre && n>=opts.interrompre){ stock=w.localStorage.getItem('holocron-v2'); const rp=JSON.parse(stock)["etat/reprise"]; w.close(); return {interrompu:true, rp}; }
     const c=d.querySelector('#carte'); if(!c) break;
-    const du=d.querySelector('[data-duree]:not([disabled])'); if(du){ const ds=[...d.querySelectorAll('[data-duree]:not([disabled])')]; const b=ds[Math.floor(hasard()*ds.length)]; durees.push(+b.dataset.duree); b.click(); await pause(1); continue; }
+    const du=d.querySelector('[data-duree]:not([disabled])'); if(du){ const ds=[...d.querySelectorAll('[data-duree]:not([disabled])')]; const vise=[30,45,20,60][durees.length%4]; const b=ds.find(x=>+x.dataset.duree===vise)||ds[ds.length-1]; /* rotation fixe : test reproductible */ durees.push(+b.dataset.duree); b.click(); await pause(1); continue; }
     if(/Il revient|reviendra tout à l'heure|On le revoit/.test(c.textContent)) retours++;
-    if((/Mot n°|Phrase \d+ sur/.test(c.textContent) && d.querySelector('#suite')) || d.querySelector('.orth:not([disabled])')) dicte++;
+    if((/Mot n°|Phrase \d+ sur|lisez le texte une fois/.test(c.textContent) && d.querySelector('#suite')) || d.querySelector('.orth:not([disabled])')) dicte++;
     const rp=d.querySelector('#rep'), vl=d.querySelector('#valider');
+    if(rp && vl && vl.disabled){ const sv=d.querySelector('#suite'); if(sv){ sv.click(); await pause(1); continue; } fbAttente++; await pause(25); continue; } /* correction affichée */
     if(rp && vl){ const att=(w.__holocronTest.attendu()||["0"]); const enBoss=/⚔️/.test(d.querySelector('#carte').textContent); const juste=rp.dataset.etape==="recopie"||hasard()<(enBoss?0.97:0.85); /* au boss : niveau maîtrisé */ rp.value=juste?att[0]:"999"; vl.click(); tapees++; await pause(1); continue; }
     const cp=d.querySelector('#codeP'); if(cp){ cp.value="2808"; d.querySelector('#okP').click(); await pause(1); continue; } /* dictée avec un parent */
     const v=d.querySelector('#verif');

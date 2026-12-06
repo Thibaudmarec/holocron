@@ -203,6 +203,8 @@ ol.papier.corrige .tok{font-size:1.1rem}
 .arbre .branche{display:flex;justify-content:space-between;gap:.6rem;margin:.1rem 0;font-size:.92rem}
 .arbre .feuilles{color:var(--gold);letter-spacing:.12em;white-space:nowrap}
 .boss-pret{font-weight:700;color:var(--gold-ink)}
+input.rep-ok{border-color:#3fbf7f!important;box-shadow:0 0 0 3px rgba(63,191,127,.35)}
+input.rep-ko{border-color:#e0705a!important;box-shadow:0 0 0 3px rgba(224,112,90,.35)}
 .lettre-arrivee{text-align:center;font-weight:700;color:var(--gold-ink);font-size:1.15rem;margin:.6rem 0}
 .lettre h3{margin-top:1.1rem}
 .lettre .signature{text-align:right;font-style:italic;margin-top:1.2rem}
@@ -8673,6 +8675,7 @@ function brancherPave(){
 function champ(num){ return num ? '<input id="rep" class="saisie-num" readonly inputmode="none" autocomplete="off" aria-label="Ta réponse">'+clavierNum()
   : '<input id="rep" class="saisie" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Ta réponse">'; }
 /* Une question à réponse tapée : bon → suite immédiate ; faux → correction affichée, il la recopie, et la carte revient plus loin */
+var DELAI_JUSTE=(location.hostname==="holocron.test")?15:500, DELAI_FAUX_BOSS=(location.hostname==="holocron.test")?20:1600;
 function questionTapee(x,o){
   /* o = {entete, question, num, rep:[…], correction:html, fini(ok,ms)} */
   carte(o.entete+'<p class="flash-q">'+o.question+'</p>'+champ(o.num)+'<button class="btn principal" id="valider">'+(o.num?'OK':'Valider')+'</button><div class="retour" id="retour" aria-live="polite"></div>');
@@ -8684,10 +8687,17 @@ function questionTapee(x,o){
   var valider=function(){
     var v=r.value; if(!normRep(v)) return;
     if(recopie){ if(estJuste(o.rep,v)){ o.fini(false,null,true); } else { r.value=""; retour('Recopie exactement : '+o.correction,"warn"); } return; }
-    var ms=Date.now()-t0, ok=estJuste(o.rep,v);
-    if(ok){ o.fini(true,ms); return; }
+    var ms=Date.now()-t0, ok=estJuste(o.rep,v), bv=$("#valider");
+    bv.disabled=true;
+    if(ok){ r.classList.add("rep-ok"); retour("✓ Juste !","bon"); setTimeout(function(){ o.fini(true,ms); },DELAI_JUSTE); return; }
+    r.classList.add("rep-ko");
+    if(o.sansRecopie){ /* test de placement : il voit tout de suite que c'est faux, et la bonne réponse */
+      retour('✗ Ce n\'est pas ça. La bonne réponse : '+o.correction,"warn"); parler("Ce n'est pas ça. Regarde la bonne réponse.");
+      var sb=document.createElement("button"); sb.className="btn principal"; sb.id="suite"; sb.textContent="Suivant"; sb.onclick=function(){ o.fini(false,ms); };
+      $("#carte").appendChild(sb); sb.focus(); return; }
+    bv.disabled=false; r.classList.remove("rep-ko");
     recopie=true; r.dataset.etape="recopie"; r.value="";
-    retour('La bonne réponse : '+o.correction+'<br>Tape-la pour la retenir.',"warn");
+    retour('✗ Ce n\'est pas ça. La bonne réponse : '+o.correction+'<br>Tape-la pour la retenir.',"warn");
     parler("Regarde bien la bonne réponse, et tape-la.");
     o.fini(false,ms);
   };
@@ -8767,20 +8777,22 @@ function vueDiag(x){
   var e=x.etat;
   if(e.fini){
     S.diag[cid]=e.acquis;
-    carte('<p class="consigne">Test de placement · '+esc(C.nom)+'</p><h2>'+(e.acquis?'Niveau « '+NIVEAUX[Math.min(4,e.acquis-1)]+' » déjà acquis !':'On commence au début : c\'est parfait pour apprendre.')+'</h2>');
+    var fx=(e.fautes||[]);
+    carte('<p class="consigne">Test de placement · '+esc(C.nom)+'</p><h2>'+(e.acquis?'Niveau « '+NIVEAUX[Math.min(4,e.acquis-1)]+' » déjà acquis !':'On commence au début : c\'est parfait pour apprendre.')+'</h2>'+
+      (fx.length?'<p>À retenir : '+fx.map(function(f){ return '<strong class="mot-juste">'+esc(f)+'</strong>'; }).join(" · ")+'</p><p class="note">Tu le retravailleras dans tes prochaines séances.</p>':''));
     suivant(); return;
   }
   var Q=questionDiag(cid,e.n), entete='<p class="consigne">Test de placement · '+esc(C.nom)+' · niveau '+e.n+'</p>';
   var fin=function(ok,ms,recopie){
     if(recopie){ return; }
     if(ok && Q.rapide && ms>3000) ok=false; /* niveau « Maître » des tables : en moins de 3 secondes */
-    if(!ok){ e.fini=true; S.diagDetail.push({comp:cid, n:e.n, ok:false}); vueDiag(x); return; }
+    if(!ok){ e.fini=true; S.diagDetail.push({comp:cid, n:e.n, ok:false}); e.fautes=(e.fautes||[]).concat([Q.conj?Q.q.c.pron+(Q.q.c.pron==="j'"?"":" ")+Q.q.c.f+" ("+Q.q.verbe+")":Q.q.q.replace(/ ?\?.*$/,"")+(/[?]/.test(Q.q.q)?" → ":" = ")+Q.q.rep[0]]); vueDiag(x); return; }
     S.diagDetail.push({comp:cid, n:e.n, ok:true}); e.k++;
     if(e.k>=2){ e.acquis=e.n; e.n++; e.k=0; if(e.n>5){ e.fini=true; } }
     vueDiag(x);
   };
-  if(Q.conj){ var c=Q.q.c; questionTapee(x,{entete:entete+'<p class="petit">Au <strong>'+esc(TEMPS[cid].nom)+'</strong>. Tape seulement le verbe.</p>', question:esc(c.pron)+' <span class="verbe">('+esc(Q.q.verbe)+')</span> …', num:false, rep:c.ok, correction:esc(c.f), fini:fin}); }
-  else questionTapee(x,{entete:entete, question:esc(Q.q.q)+(/[?]/.test(Q.q.q)?'':' = ?'), num:true, rep:Q.q.rep, correction:esc(Q.q.rep[0]), fini:fin});
+  if(Q.conj){ var c=Q.q.c; questionTapee(x,{entete:entete+'<p class="petit">Au <strong>'+esc(TEMPS[cid].nom)+'</strong>. Tape seulement le verbe.</p>', question:esc(c.pron)+' <span class="verbe">('+esc(Q.q.verbe)+')</span> …', num:false, rep:c.ok, correction:'<span class="mot-juste">'+(c.pron.charAt(0)==="("?"":esc(c.pron)+(c.pron==="j'"?"":" "))+avecTerm(c)+'</span>', sansRecopie:true, fini:fin}); }
+  else questionTapee(x,{entete:entete, question:esc(Q.q.q)+(/[?]/.test(Q.q.q)?'':' = ?'), num:true, rep:Q.q.rep, correction:'<strong class="mot-juste">'+esc(Q.q.rep[0])+'</strong>', sansRecopie:true, fini:fin});
 }
 
 /* ================= JEU ET DURÉE (v3, lot L4) =================
@@ -8897,7 +8909,15 @@ function vueBoss(x){
   S.attendu=rep;
   var r=$("#rep"); r.dataset.etape="reponse"; if(Q.conj) r.focus();
   var tm=setInterval(function(){ if(!document.body.contains(r)){ clearInterval(tm); return; } var bm=$("#barreMin"); if(bm) bm.style.width=Math.min(100,(Date.now()-e.debut)/(B.temps*10))+"%"; if(tempsFini()){ clearInterval(tm); finBoss(x); } },500);
-  var valider=function(){ if(!normRep(r.value)) return; clearInterval(tm); if(estJuste(rep,r.value)) e.justes++; e.k++; vueBoss(x); };
+  var valider=function(){
+    if(!normRep(r.value) || $("#valider").disabled) return; clearInterval(tm); $("#valider").disabled=true;
+    var ok=estJuste(rep,r.value), bonne=Q.conj?(c.pron==="j'"?"j'":c.pron+" ")+c.f:Q.q.q.replace(/ ?\?.*$/,"")+(/[?]/.test(Q.q.q)?" → ":" = ")+rep[0];
+    e.k++; if(ok) e.justes++; else e.fautes=(e.fautes||[]).concat([bonne]);
+    var fb=document.createElement("div"); fb.className="retour "+(ok?"bon":"warn"); fb.innerHTML=ok?"✓ Juste !":"✗ C'était <strong class=\"mot-juste\">"+esc(bonne)+"</strong>";
+    $("#carte").appendChild(fb); r.classList.add(ok?"rep-ok":"rep-ko");
+    var attente=ok?DELAI_JUSTE:DELAI_FAUX_BOSS; e.debut+=attente; /* le temps de la correction ne compte pas */
+    setTimeout(function(){ vueBoss(x); },attente);
+  };
   $("#valider").onclick=valider; r.addEventListener("keydown",function(ev){ if(ev.key==="Enter") valider(); });
 }
 function finBoss(x){
@@ -8905,7 +8925,8 @@ function finBoss(x){
   var ok=e.justes>=Math.ceil(B.seuil*B.nb);
   S.boss=S.boss||[]; S.boss.push({comp:B.cid, niv:B.n, ok:ok, score:e.justes, nb:B.nb});
   if(ok){ gagner(20); bip(); }
-  carte('<p class="consigne">⚔️ '+esc(B.titre)+'</p><h2>'+(ok?'🏆 Victoire ! Niveau gagné.':'Le boss a gagné cette fois.')+'</h2><p>'+e.justes+' sur '+B.nb+(ok?'. +20':'. Le boss t\'attend demain : tu le battras.')+'</p>');
+  carte('<p class="consigne">⚔️ '+esc(B.titre)+'</p><h2>'+(ok?'🏆 Victoire ! Niveau gagné.':'Le boss a gagné cette fois.')+'</h2><p>'+e.justes+' sur '+B.nb+(ok?'. +20':'. Le boss t\'attend demain : tu le battras.')+'</p>'+
+    ((e.fautes||[]).length?'<p>À retenir : '+e.fautes.map(function(f){ return '<strong class="mot-juste">'+esc(f)+'</strong>'; }).join(" · ")+'</p>':''));
   parler(ok?"Victoire ! Niveau gagné !":"Le boss a gagné cette fois. Il t'attend demain.");
   suivant();
 }
