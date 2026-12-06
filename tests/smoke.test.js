@@ -214,7 +214,7 @@ function verifierEtat(jour,label){
   return cartes;
 }
 async function verifierSocle(){
-  const dom=new JSDOM(html,{runScripts:"dangerously",url:"https://holocron.test/",beforeParse(w){ w.SpeechSynthesisUtterance=function(){}; w.speechSynthesis={getVoices:()=>[],speak(){},cancel(){}}; w.indexedDB=new IDBFactory(); w.fetch=async()=>({ok:true,status:201}); }});
+  const dom=new JSDOM(html,{runScripts:"dangerously",url:"https://holocron.test/",beforeParse(w){ w.SpeechSynthesisUtterance=function(x){this.text=x;}; w.speechSynthesis={getVoices:()=>[],speak(){},cancel(){}}; w.indexedDB=new IDBFactory(); w.fetch=async()=>({ok:true,status:201}); }});
   await new Promise(r=>setTimeout(r,80));
   const H=dom.window.__holocronTest; assert(H,"crochet de test absent");
   const attendus=[["vouloir","v-pres",0,"veux"],["savoir","v-pres",0,"sais"],["venir","v-pres",0,"viens"],["être","v-cond",0,"serais"],["prendre","v-pres",2,"prend"],
