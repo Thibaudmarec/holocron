@@ -7429,10 +7429,44 @@ function chargerVoix(){
   voix.en=v.find(function(x){return /^en[-_]GB/i.test(x.lang);})||v.find(function(x){return /^en/i.test(x.lang);})||null;
 }
 if(parole){ chargerVoix(); speechSynthesis.onvoiceschanged=chargerVoix; }
+/* Voix robuste (Android, Chrome et Brave) — correctif du 2026-12-06 :
+   1. une phrase lancée juste après cancel() est souvent perdue → petite pause avant de parler ;
+   2. le moteur peut rester en pause ou « muet » → resume(), et nouvel essai si la voix n'a pas démarré après 1,5 s (2 essais) ;
+   3. les phrases en cours sont gardées en mémoire (sinon le navigateur peut les jeter avant la fin) ;
+   4. les voix sont relues à chaque fois (une voix gardée trop longtemps peut devenir invalide). */
+var voixJeton=0, voixEnCours=[], voixMuette=false;
 function dire(textes,langue){
-  if(!parole) return; speechSynthesis.cancel();
-  textes.forEach(function(t){ var u=new SpeechSynthesisUtterance(t); u.lang=langue==="fr"?"fr-FR":"en-GB"; if(voix[langue]) u.voice=voix[langue]; u.rate=langue==="fr"?0.85:0.8; speechSynthesis.speak(u); });
+  if(!parole || !textes || !textes.length) return;
+  var j=++voixJeton;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  setTimeout(function(){ if(j===voixJeton) lancerVoix(textes,langue,j,0); },120);
 }
+function lancerVoix(textes,langue,j,essai){
+  chargerVoix();
+  var parti=false;
+  try{ speechSynthesis.resume(); }catch(e){}
+  voixEnCours=textes.map(function(t){
+    var u=new SpeechSynthesisUtterance(t); u.lang=langue==="fr"?"fr-FR":"en-GB"; if(voix[langue]) u.voice=voix[langue]; u.rate=langue==="fr"?0.85:0.8;
+    u.onstart=function(){ parti=true; voixMuette=false; afficherVoixMuette(); };
+    return u;
+  });
+  voixEnCours.forEach(function(u){ try{ speechSynthesis.speak(u); }catch(e){} });
+  setTimeout(function(){
+    if(j!==voixJeton || parti) return;
+    if(essai<2){ try{ speechSynthesis.cancel(); }catch(e){} setTimeout(function(){ if(j===voixJeton) lancerVoix(textes,langue,j,essai+1); },200); }
+    else { voixMuette=true; afficherVoixMuette(); }
+  },1500);
+}
+/* si la voix ne répond toujours pas : un message discret invite à toucher 🔊 Réécouter (le geste du doigt réveille souvent le moteur) */
+function afficherVoixMuette(){
+  try{ var b=document.getElementById("voixMuette");
+    if(voixMuette && !b){ b=document.createElement("p"); b.id="voixMuette"; b.className="bandeau"; b.textContent="🔇 La voix ne répond pas : touche « Réécouter ». Si ça continue, ferme et rouvre le Holocron."; var c=document.getElementById("carte"); if(c) c.insertAdjacentElement("afterbegin",b); }
+    if(!voixMuette && b) b.remove(); }catch(e){}
+}
+/* le moteur vocal d'Android a besoin d'un premier geste : on le réveille au premier toucher */
+if(parole){ var reveilVoix=function(){ try{ var u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); }catch(e){} document.removeEventListener("pointerdown",reveilVoix,true); };
+  document.addEventListener("pointerdown",reveilVoix,true);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden){ try{ speechSynthesis.resume(); }catch(e){} } }); }
 
 /* Guidage vocal : consignes et réactions lues à voix haute (coupable) */
 var guidage=true;
@@ -9446,7 +9480,7 @@ function bilanJSON(s,doc){
 }
 
 /* Crochet pour le test automatique uniquement (adresse de test, jamais sur la tablette) */
-if(location.hostname==="holocron.test") window.__holocronTest={attendu:function(){ return S&&S.attendu; }, conjuguer:conjuguer, faits:faits, genereQ:genereQ, generePapier:generePapier};
+if(location.hostname==="holocron.test") window.__holocronTest={dire:dire, attendu:function(){ return S&&S.attendu; }, conjuguer:conjuguer, faits:faits, genereQ:genereQ, generePapier:generePapier};
 /* ================= DÉMARRAGE (tablette, sans compte) ================= */
 Store.initLocal();
 vueChargement();

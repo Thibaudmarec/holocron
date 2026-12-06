@@ -235,7 +235,15 @@ async function verifierSocle(){
   let nf=0; ["c-add","c-mul","c-comp","c-dbl","c-x10"].forEach(id=>{ for(let n=1;n<=5;n++) H.faits(id,n).forEach(f=>{ nf++; const r=Math.round(ev(f.q)*1000)/1000; assert.strictEqual(f.rep[0],String(r).replace(".",","),"fait faux : "+f.q+" → "+f.rep[0]); }); });
   for(let k=0;k<200;k++){ ["c-ligne","c-dec"].forEach(id=>{ const n=1+k%5, g=H.genereQ(id,n); if(id==="c-ligne"||/[+]/.test(g.q)&&!/de|dixièmes|centièmes|grand/.test(g.q)){ const r=Math.round(ev(g.q)*1000)/1000; assert.strictEqual(g.rep[0],String(r).replace(".",","),"calcul généré faux : "+g.q+" → "+g.rep[0]); } }); }
   for(let n=1;n<=5;n++){ ["c-pose","c-pb","v-pres","v-pc","v-ps","v-imper"].forEach(id=>{ const pp=H.generePapier(id,n); assert(pp && pp.items.length && pp.items.every(i=>i.q&&i.r),"exercice papier vide : "+id+" niveau "+n); }); }
+  /* voix : parle après une petite pause, réessaie si le moteur reste muet, puis prévient */
+  const parles=[]; dom.window.speechSynthesis.speak=u=>parles.push(u.text);
+  H.dire(["Numéro 1.","siècle"],"fr"); await new Promise(r=>setTimeout(r,60)); assert.strictEqual(parles.length,0,"voix : pause attendue après cancel()");
+  await new Promise(r=>setTimeout(r,200)); assert.deepStrictEqual(parles,["Numéro 1.","siècle"],"voix : la phrase doit être lancée");
+  await new Promise(r=>setTimeout(r,1900)); assert(parles.length>=4,"voix : nouvel essai attendu si la voix n'a pas démarré");
+  dom.window.speechSynthesis.speak=u=>{ parles.push(u.text); setTimeout(()=>u.onstart&&u.onstart(),5); };
+  const n0=parles.length; H.dire(["bonjour"],"fr"); await new Promise(r=>setTimeout(r,1900)); assert.strictEqual(parles.length-n0,1,"voix : pas de répétition quand la voix démarre");
   dom.window.close();
+  console.log("✓ Voix : pause avant de parler, nouvel essai si le moteur reste muet, pas de doublon");
   console.log("✓ Socle : "+attendus.length+" formes conjuguées vérifiées, "+nf+" faits de calcul justes, calcul en ligne et exercices papier générés");
 }
 async function verifierCourrier(){
