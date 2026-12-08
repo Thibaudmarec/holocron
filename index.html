@@ -7698,14 +7698,16 @@ function migrerCartes(doc){
 function carteDuCycle(r){ return (r.type==="mot"||r.type==="piege") && r.sem===D.contenu.id && D.contenu.id===D.cycle; }
 function leconEnAttente(r){ if(r.type!=="lecon") return false; var L=(PUBLIE.lecons||[]).find(function(l){ return l.id===r.lid; }); return !!L && aDecouvrir(L); }
 function coutCarte(r){ if(r.type==="socle") return r.comp.charAt(0)==="v"?COUT.conj:COUT.flash; return r.type==="mot"?COUT.rcev : r.type==="piege"?COUT.piege : r.kind==="recite"?COUT.recite : COUT.qcm; }
+/* Cartes d'un temps d'anticipation CM2 encore fermé (ex. conditionnel vu dans l'ancien bloc ciblé) : en pause, gardées, elles reviennent quand le temps s'ouvre */
+function carteEnPause(r){ return r.type==="socle" && ["v-cond","v-ps","v-imper"].indexOf(r.comp)>=0 && !!D.socle && !niveau(r.comp); }
 function cartesDues(budget,budgetNeuves){ /* budget : cartes dues (tout le temps libre) ; budgetNeuves : les nouvelles restent dans la part fixe */
   var c=D.cartes.c, ids=[], t=0;
-  Object.keys(c).filter(function(id){ var r=D.reg[id]; return r && c[id].due<=D.today && !carteDuCycle(r); })
+  Object.keys(c).filter(function(id){ var r=D.reg[id]; return r && c[id].due<=D.today && !carteDuCycle(r) && !carteEnPause(r); })
     .sort(function(a,b){ return c[a].due<c[b].due?-1:c[a].due>c[b].due?1:(c[a].b-c[b].b); })
     .forEach(function(id){ var k=coutCarte(D.reg[id]); if(t+k<=budget || !ids.length){ ids.push(id); t+=k; } });
   var place=NOUVELLES_PAR_JOUR-(D.cartes.intro[D.today]||0), neuves=[];
   for(var i=0;i<D.file.length && place>0;i++){
-    var id=D.file[i], r=D.reg[id]; if(c[id] || carteDuCycle(r) || leconEnAttente(r)) continue;
+    var id=D.file[i], r=D.reg[id]; if(c[id] || carteDuCycle(r) || leconEnAttente(r) || carteEnPause(r)) continue;
     var k=coutCarte(r); if(t+k>Math.min(budget,budgetNeuves)) break;
     neuves.push(id); t+=k; place--;
   }
@@ -8063,7 +8065,8 @@ function blocProfil(budget){
   var P=PUBLIE.profil; if(!P || !(P.cibles||[]).length || !D.socle) return null;
   var items=[], t=0, c=D.cartes.c;
   if(P.cibles.indexOf(1)>=0 || P.cibles.indexOf(2)>=0){
-    var temps = P.cibles.indexOf(2)>=0 ? ["v-fut","v-cond","v-imp","v-pc"] : ["v-pres","v-fut","v-imp","v-cond"];
+    /* jamais de temps d'anticipation CM2 (conditionnel) dans le bloc ciblé : décision Thibaud du 2026-12-08 */
+    var temps = P.cibles.indexOf(2)>=0 ? ["v-fut","v-imp","v-pc"] : ["v-pres","v-fut","v-imp"];
     var pool=[]; temps.forEach(function(tp){ for(var n=1;n<=Math.max(2,Math.min(4,niveau(tp)||2));n++) faitsConj(tp,n).forEach(function(f){ if(P.cibles.indexOf(1)<0 || f.p<=2) pool.push(f.id); }); });
     melange(pool).slice(0,6).forEach(function(id){ if(D.reg[id] && t+15<=budget){ items.push(itemSocle(id)); t+=15; } });
   }
