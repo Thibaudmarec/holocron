@@ -7777,6 +7777,7 @@ function anciensMots(n){
 var SOCLE_PAR_JOUR=12, SOCLE_ACQUIS_PAR_JOUR=4, SEUIL_LENT=5000;
 var SOCLE_BUDGET={3:240,4:150,5:360,6:420,0:420,1:300,2:600}; /* secondes réservées au socle selon le jour */
 var PROFIL_BUDGET=150;
+var TABLES_PAR_JOUR=20; /* « Mes tables » : tables de multiplication tapées chaque jour, pour les rendre automatiques (demande Thibaud du 2026-12-08) */
 var COMPETENCES=[
   {id:"c-add", nom:"Additions et soustractions (tables)", dom:"calcul", genre:"fait"},
   {id:"c-mul", nom:"Tables de multiplication et divisions", dom:"calcul", genre:"fait"},
@@ -8060,6 +8061,20 @@ function blocDiagnostic(){
   var g=DIAG_GROUPES[D.socle.diag.groupes]; if(!g) return null;
   return {cle:"diag", nom:"Test de placement ("+(D.socle.diag.groupes+1)+" sur "+DIAG_GROUPES.length+")", texte:"Je cherche ce que tu sais déjà, pour ne pas te faire refaire ce que tu maîtrises. Les questions deviennent de plus en plus difficiles : c'est normal de bloquer à un moment. Tape ta réponse.", items:g.map(function(cid){ return it("diag",null,{comp:cid}); }), groupe:D.socle.diag.groupes};
 }
+/* « Mes tables » : chaque jour, des tables de multiplication (×2 à ×9) à taper vite, même celles qui sont « acquises ».
+   D'abord les ratées et les lentes (boîte basse), puis les autres, avec plus de ×6, ×7, ×8, ×9. Avant l'heure, une réussite ne fait pas monter la carte ;
+   une erreur la renvoie en boîte 1 ; une réponse juste mais lente (plus de 5 s) la fait revenir le lendemain. */
+function blocTables(){
+  if(!D.socle || !socleOuvert() || !TABLES_PAR_JOUR) return null;
+  var c=D.cartes.c, durs=[], autres=[];
+  for(var a=2;a<=9;a++) for(var b=a;b<=9;b++){ var id="c:mul:"+a+"x"+b; if(!D.reg[id]) continue;
+    var e=c[id], poids=(b>=6?2:1);
+    if(!e || (e.b||0)<=1 || (e.err||0)>0 && (e.b||0)<3) durs.push(id); else for(var k=0;k<poids;k++) autres.push(id); }
+  var choix=melange(durs).slice(0,TABLES_PAR_JOUR);
+  melange(autres).forEach(function(id){ if(choix.length<TABLES_PAR_JOUR && choix.indexOf(id)<0) choix.push(id); });
+  if(!choix.length) return null;
+  return {cle:"tables", nom:"🔢 Mes tables", texte:"Les tables de multiplication, chaque jour, jusqu'à ce qu'elles sortent toutes seules. Tape la réponse le plus vite possible.", items:melange(choix).map(itemSocle)};
+}
 /* Bloc ciblé du profil d'erreurs : PUBLIE.profil = {semaine, cibles:[n° de catégories], mots:[{mot, phrase}]} */
 function blocProfil(budget){
   var P=PUBLIE.profil; if(!P || !(P.cibles||[]).length || !D.socle) return null;
@@ -8221,8 +8236,8 @@ function composer(jour,duree){
   var occupe=blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0);
   var L=D.leconDuJour, li=L?itemsLecon(L):null, coutL=li?estimer(li)+COUT.intro:0;
   /* socle (ou test de placement) et entraînement ciblé du profil d'erreurs : leur temps est réservé */
-  var bDiag=blocDiagnostic(), bProfil=blocProfil(PROFIL_BUDGET), bSocle=bDiag?null:blocSocle(SOCLE_BUDGET[jour]||300,jour);
-  var reserve=[bDiag,bProfil,bSocle].reduce(function(t,b){ return t+(b?estimer(b.items)+COUT.intro:0); },0);
+  var bDiag=blocDiagnostic(), bProfil=blocProfil(PROFIL_BUDGET), bSocle=bDiag?null:blocSocle(SOCLE_BUDGET[jour]||300,jour), bTables=bDiag?null:blocTables();
+  var reserve=[bDiag,bProfil,bSocle,bTables].reduce(function(t,b){ return t+(b?estimer(b.items)+COUT.intro:0); },0);
   var part=BUDGET_CARTES[jour]||300, libre=limite-occupe-coutL-reserve-90, du=cartesDues(Math.max(part,libre), Math.max(part,libre*0.5));
   if(du.ids.length+du.neuves.length) blocs.unshift({cle:"cartes", nom:"Mes cartes du jour", texte:"Ce que tu dois revoir aujourd'hui pour ne jamais l'oublier. Les mots s'écrivent sur ton cahier.", items:melange(du.ids.concat(du.neuves)).map(itemCarte)});
   /* 4. la leçon nouvelle, si le temps le permet (sinon elle attend la séance suivante) */
@@ -8230,13 +8245,13 @@ function composer(jour,duree){
     var deja=blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0);
     if(!blocs.length || deja+coutL<=limite) blocs.push({cle:"lecon", nom:"La leçon : "+(L.titre||L.matiere||"du jour"), items:li, lecon:L._id});
   }
-  [bProfil,bDiag,bSocle].forEach(function(b){ if(b) blocs.push(b); });
+  [bProfil,bDiag,bTables,bSocle].forEach(function(b){ if(b) blocs.push(b); });
   /* un boss, si le temps le permet */
   var bb=bossDisponibles()[0], tot0=blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0)+(du.ids.length+du.neuves.length?0:0);
   if(bb && !bDiag) blocs.push({cle:"boss", nom:"⚔️ "+bb.titre, texte:bb.regle+" Une seule tentative aujourd'hui.", items:[it("boss",bb)]});
   /* si tout ne tient pas dans la durée : on raccourcit d'abord le socle, puis l'entraînement ciblé, puis on reporte la leçon */
   var total=function(){ return blocs.reduce(function(t,b){ return t+estimer(b.items)+COUT.intro; },0); };
-  ["boss","socle","profil","diag"].forEach(function(cle){ var b=blocs.find(function(x){ return x.cle===cle; }); if(!b) return;
+  ["boss","socle","profil","tables","diag"].forEach(function(cle){ var b=blocs.find(function(x){ return x.cle===cle; }); if(!b) return;
     while(total()>limite && b.items.length>1) b.items.pop();
     if(total()>limite && cle!=="diag") blocs.splice(blocs.indexOf(b),1); });
   var bl=blocs.find(function(x){ return x.cle==="lecon"; }); if(bl && total()>limite && blocs.length>1) blocs.splice(blocs.indexOf(bl),1);
