@@ -8152,8 +8152,8 @@ function vueAccueil(){
   var e=energie(), obj=120, charge=Math.min(1,e/obj);
   document.documentElement.style.setProperty("--charge",charge.toFixed(2));
   var cfg=JOURS[dowOf(D.today)], rp=repriseValide(), active=rp?null:seanceActive(), action;
-  if(rp) action='<button class="btn principal" id="go">Reprendre ma séance</button><p class="note">Tu reprends là où tu t\'étais arrêté. Il te restait '+fmt(rp.reste)+'.</p>';
-  else if(active) action='<button class="btn principal" id="go">Reprendre ma séance</button><p class="note">Il reste '+fmt(active.fin-Date.now())+'.</p>';
+  if(rp) action='<button class="btn principal" id="go">Reprendre ma séance</button><p class="note">Tu reprends là où tu t\'étais arrêté.</p>';
+  else if(active) action='<button class="btn principal" id="go">Reprendre ma séance</button>';
   else if(!composer(dowOf(D.today)).items.length) action='<p class="fait">Pas de séance à l\'écran aujourd\'hui.</p>';
   else if(peutCommencer()) action='<button class="btn principal" id="go">Commencer ma séance</button><p class="note">Tu choisis la durée avec maman : 20, 30, 45 ou 60 minutes.</p>';
   else action='<p class="fait">Séance du jour terminée.</p><p class="note">Le Holocron se recharge. Prochaine séance demain.</p>';
@@ -8337,7 +8337,7 @@ function demarrer(active,duree,compChoisie){
     });
   }
   p.then(function(){
-    S={id:id, duree:duree, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
+    S={id:id, duree:duree, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, t0:Date.now(), alerte:false, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
     afficher();
   }).catch(function(){ vueErreur("Impossible de démarrer la séance. Vérifie la connexion et réessaie."); });
 }
@@ -8349,9 +8349,9 @@ function afficher(){
   var dans=b.items, rang=dans.indexOf(x)+1;
   app.innerHTML='<div class="barre"><span class="mission">Mission '+x.num+' sur '+x.total+'</span>'+
     (x.t!=="intro"?'<span>'+rang+' / '+dans.length+'</span>':'')+
-    '<span class="points" id="points">+'+S.points+'</span><span class="chrono" id="chrono">'+fmt(S.fin-Date.now())+'</span>'+boutonGuide()+
+    '<span class="points" id="points">+'+S.points+'</span><span class="chrono" id="chrono" title="Temps passé">⏱ '+fmt(Date.now()-(S.t0||Date.now()))+'</span>'+boutonGuide()+
     (S.i>0?'<button class="btn-guide" id="prec" aria-label="Revenir en arrière">← Retour</button>':'')+'</div>'+
-    (S.alerte?'<p class="bandeau">Encore 2 minutes.</p>':'')+'<main class="carte" id="carte"></main>';
+    '<main class="carte" id="carte"></main>';
   brancherGuide();
   var pr=$("#prec"); if(pr) pr.onclick=reculer;
   /* carte déjà faite (on est revenu en arrière) : ce qu'il y refait ne compte pas une 2e fois */
@@ -8802,21 +8802,19 @@ function vueConj(x){
     }});
 }
 function bip(){ try{ var A=window.AudioContext||window.webkitAudioContext; if(!A) return; var a=new A(), o=a.createOscillator(), g=a.createGain(); o.type="sine"; o.frequency.value=660; g.gain.value=0.08; o.connect(g); g.connect(a.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.9); o.stop(a.currentTime+0.9); }catch(e){} }
-/* Exercice sur le cahier, minuté (son doux à la fin), puis correction avec le modèle */
+/* Exercice sur le cahier : le temps passé s'affiche en montant (pas de compte à rebours), puis correction avec le modèle */
 function vuePapier(x){
   var p=x.d, duree=p.duree, mini=Math.round(duree*0.4);
   carte('<p class="consigne">✍️ Sur ton cahier · '+esc(p.titre)+'</p><p>'+esc(p.consigne)+'</p>'+
     '<ol class="papier">'+p.items.map(function(i){ return '<li>'+esc(i.q)+'</li>'; }).join("")+'</ol>'+
-    '<div class="minuteur" aria-hidden="true"><div id="barreMin"></div></div><p class="note" id="resteMin">'+fmt(duree*1000)+'</p>'+
+    '<p class="note" id="resteMin">⏱ 0:00 · prends ton temps</p>'+
     '<button class="btn principal" id="verif" disabled>Prends ton temps…</button>');
   parler(p.consigne);
   var b=$("#verif"), ecoule=0;
   var tm=setInterval(function(){
     if(!document.body.contains(b)){ clearInterval(tm); return; }
-    ecoule++; var bm=$("#barreMin"); if(bm) bm.style.width=Math.min(100,ecoule*100/duree)+"%";
-    var rm=$("#resteMin"); if(rm) rm.textContent = ecoule<duree ? fmt((duree-ecoule)*1000) : "Temps écoulé : on corrige.";
+    ecoule++; var rm=$("#resteMin"); if(rm) rm.textContent="⏱ "+fmt(ecoule*1000)+" · prends ton temps";
     if(ecoule>=mini && b.disabled){ b.disabled=false; b.textContent="J'ai fini, je corrige"; }
-    if(ecoule>=duree){ clearInterval(tm); bip(); parler("Temps écoulé. On corrige."); }
   },1000);
   b.onclick=function(){
     clearInterval(tm);
@@ -8827,7 +8825,7 @@ function vuePapier(x){
     $("#verif").onclick=function(){
       var rates={}; document.querySelectorAll(".tok.sel").forEach(function(t){ rates[t.dataset.i]=true; });
       document.querySelectorAll(".tok").forEach(function(t){ t.disabled=true; });
-      var bons=0; p.items.forEach(function(i,k){ var ok=!rates[k]; if(ok) bons++; else S.pieges.push({r:"papier",x:i.q+" → "+i.r}); if(!x.boss) S.socleStats.push({comp:x.comp, niv:x.niv, ok:ok}); });
+      var bons=0; p.items.forEach(function(i,k){ var ok=!rates[k]; if(ok) bons++; else S.pieges.push({r:"papier",x:i.q+" → "+i.r}); if(!x.boss) S.socleStats.push({comp:x.comp, niv:x.niv, ok:ok, s:ecoule, prevu:duree}); });
       if(x.boss){ var okb=bons===p.items.length; S.boss=S.boss||[]; S.boss.push({comp:x.boss.cid, niv:x.boss.n, ok:okb, score:bons, nb:p.items.length}); if(okb) gagner(20); }
       S.cahier=true; gagner(bons);
       retour(bons===p.items.length?"Tout juste ! +"+bons:bons+" sur "+p.items.length+". Corrige proprement sur ton cahier ce qui était faux. +"+bons, bons===p.items.length?"bon":"warn");
@@ -8919,7 +8917,7 @@ function renumeroter(comp){
 function sauverReprise(){
   if(!S || S.revision) return;
   var blocs=[]; S.items.forEach(function(x){ if(x.bloc && blocs.indexOf(x.bloc)<0) blocs.push(x.bloc); });
-  var doc={id:S.id, date:D.today, i:S.i, reste:Math.max(60000,S.fin-Date.now()), duree:S.duree, points:S.points, pieges:S.pieges, missions:S.missions, ouvertures:S.ouvertures,
+  var doc={id:S.id, date:D.today, i:S.i, reste:Math.max(60000,S.fin-Date.now()), ecoule:Date.now()-(S.t0||Date.now()), duree:S.duree, points:S.points, pieges:S.pieges, missions:S.missions, ouvertures:S.ouvertures,
     leconFaite:S.leconFaite, lecOk:S.lecOk, lecRates:S.lecRates, res:S.res, socleStats:S.socleStats||[], diag:S.diag||{}, diagDetail:S.diagDetail||[], boss:S.boss||[], resMots:S.resMots||[],
     orthRates:S.orthRates||[], cahier:!!S.cahier, modeDictee:S.modeDictee||null, court:!!S.court, blocsNoms:S.blocsNoms||[],
     blocs:blocs.map(function(b){ return {cle:b.cle, nom:b.nom, texte:b.texte||null, lecon:b.lecon||null, groupe:b.groupe}; }),
@@ -8932,7 +8930,7 @@ function reprendre(r){
   var items=r.items.map(function(o){ var b=blocs[o._b]; delete o._b; o.bloc=b; if(o.t!=="intro") b.items.push(o); return o; });
   S={id:r.id, items:items, i:r.i, points:r.points, pieges:r.pieges, missions:r.missions, ouvertures:r.ouvertures, leconFaite:r.leconFaite, lecOk:r.lecOk, lecRates:r.lecRates,
     res:r.res, socleStats:r.socleStats, diag:r.diag, diagDetail:r.diagDetail, boss:r.boss, resMots:r.resMots, orthRates:r.orthRates, cahier:r.cahier, modeDictee:r.modeDictee, court:r.court,
-    blocsNoms:r.blocsNoms, duree:r.duree, fin:Date.now()+r.reste, alerte:false, fait:{}};
+    blocsNoms:r.blocsNoms, duree:r.duree, fin:Date.now()+r.reste, t0:Date.now()-(r.ecoule||0), alerte:false, fait:{}};
   for(var k=0;k<r.i;k++) S.fait[k]=true; /* ce qui est fait ne recompte pas */
   if(S.items[S.i].t==="intro" || !S.items[S.i].bloc) {}
   afficher();
@@ -8942,10 +8940,10 @@ function reprendre(r){
 function bossDe(cid,n){
   var C=comp(cid);
   if(C.genre==="papier") return {cid:cid, n:n, papier:true, nb:0, temps:0, seuil:1, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:"Un exercice sur le cahier, tout juste."};
-  if(C.dom==="langue") return {cid:cid, n:n, nb:15, temps:300, seuil:1, titre:"Le boss du "+TEMPS[cid].nom+" (niveau "+n+" → "+(n+1)+")", regle:"15 verbes au "+TEMPS[cid].nom+", sans faute, en 5 minutes."};
+  if(C.dom==="langue") return {cid:cid, n:n, nb:15, temps:300, seuil:1, titre:"Le boss du "+TEMPS[cid].nom+" (niveau "+n+" → "+(n+1)+")", regle:"15 verbes au "+TEMPS[cid].nom+", sans faute. Prends ton temps."};
   var nb=n>=4?40:n>=2?30:20;
-  if(C.genre==="gen") return {cid:cid, n:n, nb:15, temps:180, seuil:0.9, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:"15 calculs en 3 minutes, 90 % justes."};
-  return {cid:cid, n:n, nb:nb, temps:120, seuil:0.9, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:nb+" calculs en 2 minutes, 90 % justes."};
+  if(C.genre==="gen") return {cid:cid, n:n, nb:15, temps:180, seuil:0.9, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:"15 calculs, 90 % justes. Prends ton temps."};
+  return {cid:cid, n:n, nb:nb, temps:120, seuil:0.9, titre:"Le boss : "+C.nom+" (niveau "+n+" → "+(n+1)+")", regle:nb+" calculs, 90 % justes. Prends ton temps."};
 }
 function questionBoss(B){
   var C=comp(B.cid), n=Math.random()<0.6?B.n:hasardEntre(1,B.n);
@@ -8972,16 +8970,14 @@ function vueBoss(x){
     return;
   }
   if(e.phase==="fin"){ return; }
-  var tempsFini=function(){ return Date.now()-e.debut>B.temps*1000; };
-  if(e.k>=B.nb || tempsFini()) return finBoss(x);
+  if(e.k>=B.nb) return finBoss(x);
   var Q=questionBoss(B), c=Q.conj?Q.q.c:null, rep=Q.conj?c.ok:Q.q.rep;
   carte('<p class="consigne">⚔️ '+esc(B.titre)+' · '+(e.k+1)+' / '+B.nb+' · ✓ '+e.justes+'</p>'+
-    '<div class="minuteur" aria-hidden="true"><div id="barreMin" style="width:'+Math.min(100,(Date.now()-e.debut)/(B.temps*10))+'%"></div></div>'+
     '<p class="flash-q">'+(Q.conj?esc(c.pron)+' <span class="verbe">('+esc(Q.q.verbe)+')</span> …':esc(Q.q.q)+(/[?]/.test(Q.q.q)?'':' = ?'))+'</p>'+champ(!Q.conj)+'<button class="btn principal" id="valider">'+(Q.conj?'Valider':'OK')+'</button>');
   if(!Q.conj) brancherPave();
   S.attendu=rep;
   var r=$("#rep"); r.dataset.etape="reponse"; if(Q.conj) r.focus();
-  var tm=setInterval(function(){ if(!document.body.contains(r)){ clearInterval(tm); return; } var bm=$("#barreMin"); if(bm) bm.style.width=Math.min(100,(Date.now()-e.debut)/(B.temps*10))+"%"; if(tempsFini()){ clearInterval(tm); finBoss(x); } },500);
+  var tm=0;
   var valider=function(){
     if(!normRep(r.value) || $("#valider").disabled) return; clearInterval(tm); $("#valider").disabled=true;
     var ok=estJuste(rep,r.value), bonne=Q.conj?(c.pron==="j'"?"j'":c.pron+" ")+c.f:Q.q.q.replace(/ ?\?.*$/,"")+(/[?]/.test(Q.q.q)?" → ":" = ")+rep[0];
@@ -8996,7 +8992,7 @@ function vueBoss(x){
 function finBoss(x){
   var B=x.d, e=x.etat; if(e.phase==="fin") return; e.phase="fin";
   var ok=e.justes>=Math.ceil(B.seuil*B.nb);
-  S.boss=S.boss||[]; S.boss.push({comp:B.cid, niv:B.n, ok:ok, score:e.justes, nb:B.nb});
+  S.boss=S.boss||[]; S.boss.push({comp:B.cid, niv:B.n, ok:ok, score:e.justes, nb:B.nb, s:Math.round((Date.now()-e.debut)/1000), prevu:B.temps});
   if(ok){ gagner(20); bip(); }
   carte('<p class="consigne">⚔️ '+esc(B.titre)+'</p><h2>'+(ok?'🏆 Victoire ! Niveau gagné.':'Le boss a gagné cette fois.')+'</h2><p>'+e.justes+' sur '+B.nb+(ok?'. +20':'. Le boss t\'attend demain : tu le battras.')+'</p>'+
     ((e.fautes||[]).length?'<p>À retenir : '+e.fautes.map(function(f){ return '<strong class="mot-juste">'+esc(f)+'</strong>'; }).join(" · ")+'</p>':''));
@@ -9044,7 +9040,7 @@ function demarrerDefi(items,nom){
   var doc={date:D.today, cycle:D.cycle, contenu:D.contenu.id, debut:Date.now(), fin:fin, termine:false, revision:true, defi:true, points:0, pieges:[], missions:{}, ouvertures:[]};
   Store.set("seances/"+id,doc).then(function(){
     doc._id=id; D.seances.push(doc);
-    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, revision:true, defi:true, blocsNoms:[{cle:"defi",nom:nom,n:items.length}]};
+    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, t0:Date.now(), alerte:false, revision:true, defi:true, blocsNoms:[{cle:"defi",nom:nom,n:items.length}]};
     afficher();
   });
 }
@@ -9195,7 +9191,7 @@ function demarrerRevision(choix,minutes){
   var doc={date:D.today, cycle:D.cycle, contenu:D.contenu.id, debut:Date.now(), fin:fin, termine:false, revision:true, points:0, pieges:[], missions:{}, ouvertures:[]};
   Store.set("seances/"+id,doc).then(function(){
     doc._id=id; D.seances.push(doc);
-    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, alerte:false, revision:true, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
+    S={id:id, items:comp.items, i:0, points:0, pieges:[], missions:{}, ouvertures:[], leconFaite:null, lecOk:[], lecRates:[], res:[], fin:fin, t0:Date.now(), alerte:false, revision:true, blocsNoms:comp.blocs.map(function(b){ return {cle:b.cle, nom:b.nom, n:b.items.length}; })};
     afficher();
   }).catch(function(){ vueErreur("Impossible de démarrer la révision. Réessaie."); });
 }
@@ -9280,12 +9276,11 @@ function vueBilan(doc,tempsEcoule,erreur){
   var dc=$("#depCahier"); if(dc) dc.onclick=function(){ var j=dowOf(D.today); vueDepot((j===6||j===0)&&!doc.revision?"dictee-entrainement":"cahier"); };
 }
 
+/* Pas de compte à rebours (décision de Thibaud et d'Erwan, 2026-12-08 : le minuteur l'angoissait) :
+   le temps passé s'affiche en montant ; la séance ne s'arrête jamais parce que le temps est dépassé. */
 setInterval(function(){
   if(!S) return;
-  var r=S.fin-Date.now(), c=$("#chrono");
-  if(c){ c.textContent=fmt(r); c.classList.toggle("bientot",r<=120000); }
-  if(r<=120000 && !S.alerte){ S.alerte=true; var b=document.createElement("p"); b.className="bandeau"; b.textContent="Encore 2 minutes."; var br=$(".barre"); if(br) br.insertAdjacentElement("afterend",b); parler("Encore deux minutes."); }
-  if(r<=0) fin(true);
+  var c=$("#chrono"); if(c) c.textContent="⏱ "+fmt(Date.now()-(S.t0||Date.now()));
 },500);
 
 function vueErreur(msg){
