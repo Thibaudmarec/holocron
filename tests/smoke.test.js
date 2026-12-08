@@ -250,7 +250,8 @@ async function verifierSocle(){
 async function verifierCourrier(){
   /* une lettre fictive injectée dans une copie de la page : arrivée, lecture, mémorisation */
   const lettre={id:"test-lettre",date:"2026-11-27",titre:"Mon texte",version:1,forces:["a","b","c"],point:{titre:"Les terminaisons avec je",regle:"Avec je, le verbe finit souvent par -s ou -x.",exemples:[{phrase:"Je veux rentrer.",mot:"veux"},{phrase:"Je sais.",mot:"sais"}]},defi:"Écris la suite."};
-  const h2=html.replace('"lettres": []','"lettres": '+JSON.stringify([lettre]));
+  /* les vraies lettres publiées sont remplacées par la lettre de test seule */
+  const h2=html.replace(/"lettres": \[[\s\S]*?\]\s*\},\s*"deck"/,()=>'"lettres": '+JSON.stringify([lettre])+'\n },\n "deck"');
   assert(h2!==html,"PUBLIE.atelier.lettres introuvable");
   let st=null;
   for(let k=0;k<2;k++){
