@@ -9569,7 +9569,10 @@ function bilanJSON(s,doc){
 }
 
 /* Crochet pour le test automatique uniquement (adresse de test, jamais sur la tablette) */
-if(location.hostname==="holocron.test") window.__holocronTest={dire:dire, attendu:function(){ return S&&S.attendu; }, conjuguer:conjuguer, faits:faits, genereQ:genereQ, generePapier:generePapier};
+if(location.hostname==="holocron.test") window.__holocronTest={dicteeParDuree:function(){ /* le noyau incompressible : les mots de la semaine, identiques quelle que soit la durée */
+    var j=dowOf(D.today); return DUREES.filter(function(d){ return dureePossible(j,d); }).map(function(d){ var b=composer(j,d).blocs.find(function(x){ return x.cle==="dictee"; });
+      return {d:d, jour:j, n:b?b.items.filter(function(x){ return /^(rcev|dictMot|choixMode)$/.test(x.t); }).length:0, mots:(D.contenu.mots||[]).length, cycle:D.contenu.id===D.cycle, pack:!!packDuJour(j)}; }); },
+  dire:dire, attendu:function(){ return S&&S.attendu; }, conjuguer:conjuguer, faits:faits, genereQ:genereQ, generePapier:generePapier};
 /* ================= DÉMARRAGE (tablette, sans compte) ================= */
 Store.initLocal();
 vueChargement();

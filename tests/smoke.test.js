@@ -122,6 +122,7 @@ let graine=42; const hasard=()=>{ graine=(graine*1103515245+12345)%2147483648; r
 const lire=()=>JSON.parse(stock);
 const papiers=[], depassements=[];
 let revus=0, cartesTotal=0, idsAvant=new Set();
+let nbControlesDictee=0;
 async function seance(date,opts){
   opts=opts||{};
   const dom=new JSDOM(html,{runScripts:"dangerously",url:"https://holocron.test/",beforeParse(w){
@@ -158,6 +159,10 @@ async function seance(date,opts){
   const go=(opts.revision||opts.defi) ? {click(){}} : d.querySelector('#go');
   if(!go && /Pas de séance à l'écran/.test(d.body.textContent)){ stock=w.localStorage.getItem('holocron-v2'); w.close(); return "rien"; }
   assert(go,date+" : bouton de séance absent");
+  if(!opts.revision && !opts.defi && w.__holocronTest.dicteeParDuree){ /* les mots de la semaine ne sont jamais rognés, quelle que soit la durée */
+    const dd=w.__holocronTest.dicteeParDuree(); nbControlesDictee+=dd.length;
+    dd.forEach(x=>{ const att = x.jour===3 ? (x.cycle?x.mots:0) : x.jour===4 ? x.mots : x.jour===5 ? Math.min(12,x.mots) : x.jour===1 ? Math.min(10,x.mots) : (x.jour===6||x.jour===0) ? (x.pack?1:x.mots) : 0;
+      assert.strictEqual(x.n,att,date+" : "+x.d+" min → "+x.n+" mots de la semaine au lieu de "+att); }); }
   if(opts.reprise) assert(/Reprendre/.test(go.textContent),date+" : la séance interrompue doit se reprendre");
   go.click(); await pause(20);
   if(opts.reprise){ const m=d.querySelector('.mission'); assert(m && m.textContent==="Mission "+opts.reprise.items[opts.reprise.i].num+" sur "+opts.reprise.items[opts.reprise.i].total,date+" : la reprise ne repart pas où il s'était arrêté ("+(m&&m.textContent)+")"); }
@@ -326,6 +331,7 @@ async function verifierCourrier(){
   assert(bilans.some(b=>b.items.some(i=>typeof i.ms==="number")),"temps de réponse absents des bilans");
   console.log("✓ Dépôt : "+bilans.length+" bilans reçus une seule fois chacun (y compris ceux faits sans clé ou hors ligne), aucune clé dans les envois, écran 📸 Déposer");
   assert(dues<=120,"trop de cartes en retard au bout de 60 jours : "+dues);
+  console.log("✓ Mots de la semaine jamais rognés : "+nbControlesDictee+" compositions vérifiées (toutes les durées possibles, chaque jour)");
   console.log("✓ 60 jours simulés : "+seances+" séances, aucune carte perdue, aucune durée dépassée, les cartes ratées reviennent dans la même séance");
   console.log("✓ Planificateur : "+Object.keys(cartes.c).filter(id=>!/^(c|v):/.test(id)).length+" cartes de contenu suivies sur "+reg+" (+ socle), toutes cartes confondues, par boîte (1·2·4·8·16·32·64 j) : "+boites.join(" · ")+", en retard à J+60 : "+dues);
   console.log("ℹ Part de papier (temps estimé) : "+Math.round(moyPapier*100)+" % en moyenne");
