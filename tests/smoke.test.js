@@ -161,7 +161,7 @@ async function seance(date,opts){
   assert(go,date+" : bouton de séance absent");
   if(!opts.revision && !opts.defi && w.__holocronTest.dicteeParDuree){ /* les mots de la semaine ne sont jamais rognés, quelle que soit la durée */
     const dd=w.__holocronTest.dicteeParDuree(); nbControlesDictee+=dd.length;
-    dd.forEach(x=>{ const att = x.jour===3 ? (x.cycle?x.mots:0) : x.jour===4 ? x.mots : x.jour===5 ? Math.min(12,x.mots) : x.jour===1 ? Math.min(10,x.mots) : (x.jour===6||x.jour===0) ? (x.pack?1:x.mots) : 0;
+    dd.forEach(x=>{ const att = x.rattrapage ? x.mots : x.jour===3 ? (x.cycle?x.mots:0) : x.jour===4 ? x.mots : x.jour===5 ? Math.min(12,x.mots) : x.jour===1 ? Math.min(10,x.mots) : (x.jour===6||x.jour===0) ? (x.pack?1:x.mots) : 0;
       assert.strictEqual(x.n,att,date+" : "+x.d+" min → "+x.n+" mots de la semaine au lieu de "+att); }); }
   if(opts.reprise) assert(/Reprendre/.test(go.textContent),date+" : la séance interrompue doit se reprendre");
   go.click(); await pause(20);

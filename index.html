@@ -8215,6 +8215,10 @@ function dureeDuJour(jour){ return (jour===6||jour===0)?DUREE_WEEKEND:DUREE_MIN;
 function coutItem(x){ return x.t==="papier" ? x.d.duree+40 : x.t==="choixMode" && x.court ? 1000 : (COUT[x.t]||25); }
 function estimer(items){ return items.reduce(function(t,x){ return t+coutItem(x); },0); }
 function papier(items){ return items.reduce(function(t,x){ return t+(PAPIER[x.t]?coutItem(x):0); },0); }
+/* la feuille de la semaine est chargée, mais ses mots n'ont pas encore été découverts dans une séance */
+function decouverteManquee(){
+  return D.contenu.id===D.cycle && !(D.seances||[]).some(function(s){ return !s.revision && s.contenu===D.cycle && s.missions && s.missions.decouverte; });
+}
 function composer(jour,duree){
   var blocs=[], mots=D.contenu.mots||[], dureeC=duree||dureeParDefaut(jour), limite=dureeC*60, court=(jour===6||jour===0) && dureeC<45;
   /* 2. le cycle de la dictée */
@@ -8224,7 +8228,10 @@ function composer(jour,duree){
   else if(jour===5) dictee=rcev(motsDurs(12)).concat(piegesRegle(4));
   else if(jour===6 || jour===0) dictee = packDuJour(jour) ? [it("choixMode",packDuJour(jour),{court:court})] : rcev(melange(mots)); /* moins de 45 min : la chasse aux pièges passe au lendemain */
   else if(jour===1) dictee=rcev(motsDurs(10)).concat([it("cahierDyn",null)]).concat(piegesRegle(3));
-  if(dictee.length) blocs.push({cle:"dictee", nom:JOURS[jour].etape, items:dictee});
+  /* feuille chargée après le mercredi : le jeudi (ou le vendredi), la découverte des mots passe avant la dictée (décision Thibaud du 2026-12-09) */
+  var rattrapage=(jour===4||jour===5) && decouverteManquee();
+  if(rattrapage) blocs.push({cle:"dictee", nom:"Découverte : tous les mots", texte:TEXTES_INTRO.dictee[3], items:[it("regle",null)].concat(rcev(melange(mots)))});
+  else if(dictee.length) blocs.push({cle:"dictee", nom:JOURS[jour].etape, items:dictee});
   /* chasse aux pièges reportée d'une grande dictée courte */
   var ch=D.chasse; if(ch && ch.cycle===D.cycle && ch.date<D.today && D.packs && D.packs[ch.pack]) blocs.unshift({cle:"chasse", nom:"La chasse aux pièges de ta grande dictée", texte:"Hier, tu as fait ta grande dictée en version courte. Voici sa chasse aux pièges.", items:[it("chasse",D.packs[ch.pack],{reporte:true})]});
   /* 3. contrôle blanc la veille d'un contrôle connu : toutes les questions de la leçon, mélangées */
@@ -9571,7 +9578,7 @@ function bilanJSON(s,doc){
 /* Crochet pour le test automatique uniquement (adresse de test, jamais sur la tablette) */
 if(location.hostname==="holocron.test") window.__holocronTest={dicteeParDuree:function(){ /* le noyau incompressible : les mots de la semaine, identiques quelle que soit la durée */
     var j=dowOf(D.today); return DUREES.filter(function(d){ return dureePossible(j,d); }).map(function(d){ var b=composer(j,d).blocs.find(function(x){ return x.cle==="dictee"; });
-      return {d:d, jour:j, n:b?b.items.filter(function(x){ return /^(rcev|dictMot|choixMode)$/.test(x.t); }).length:0, mots:(D.contenu.mots||[]).length, cycle:D.contenu.id===D.cycle, pack:!!packDuJour(j)}; }); },
+      return {d:d, jour:j, n:b?b.items.filter(function(x){ return /^(rcev|dictMot|choixMode)$/.test(x.t); }).length:0, mots:(D.contenu.mots||[]).length, cycle:D.contenu.id===D.cycle, pack:!!packDuJour(j), rattrapage:(j===4||j===5) && decouverteManquee()}; }); },
   dire:dire, attendu:function(){ return S&&S.attendu; }, conjuguer:conjuguer, faits:faits, genereQ:genereQ, generePapier:generePapier};
 /* ================= DÉMARRAGE (tablette, sans compte) ================= */
 Store.initLocal();
